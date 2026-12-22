@@ -142,7 +142,8 @@ def read_docx(data: bytes, changes: str = "accept") -> DocxText:
         numbering = Numbering(z.read("word/numbering.xml") if "word/numbering.xml" in names else None)
         styled = _style_numbering(z.read("word/styles.xml") if "word/styles.xml" in names else None)
     report = {k: 0 for k in ("insertions", "deletions", "moves", "comments", "footnotes", "endnotes", "tables",
-                             "auto_numbered", "soft_breaks", "text_boxes", "hidden", "joined_paragraphs")}
+                             "auto_numbered", "soft_breaks", "text_boxes", "hidden", "joined_paragraphs",
+                             "skipped_blocks")}
     # Accepting keeps insertions and drops deletions; rejecting does the opposite. A text is kept only when no change
     # wrapper around it is dropped, so text inserted and then deleted is gone either way (review of #29).
     dropped = {"del", "moveFrom"} if changes == "accept" else {"ins", "moveTo"}
@@ -257,6 +258,10 @@ def read_docx(data: bytes, changes: str = "accept") -> DocxText:
                 if name == "tbl":
                     report["tables"] += 1
                 container(child)
+            elif name in ("altChunk", "subDoc"):
+                # Content imported from another file (an embedded document): not read, but counted so the reader
+                # never drops text silently (review of #29).
+                report["skipped_blocks"] += 1
             # anything else (properties, bookmarks, section properties) holds no draft text
         read(run)
 

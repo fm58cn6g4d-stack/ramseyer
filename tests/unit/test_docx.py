@@ -204,3 +204,9 @@ def test_review_29_paragraphs_in_content_controls_and_nested_tables_are_read_in_
     assert out.text.splitlines() == ["Before.", "Cell start.", "In a control.", "Inner cell.", "Cell end.",
                                      "In custom XML.", "In a control.", "After."]
     assert out.report["tables"] == 2
+
+
+def test_embedded_documents_are_counted_not_dropped_silently():
+    out = read_docx(doc(p(r("Before.")) + '<w:altChunk r:id="rId9" xmlns:r="http://schemas.openxmlformats.org/'
+                        'officeDocument/2006/relationships"/>' + p(r("After."))))
+    assert out.text.splitlines() == ["Before.", "After."] and out.report["skipped_blocks"] == 1

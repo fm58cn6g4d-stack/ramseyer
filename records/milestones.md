@@ -1334,10 +1334,11 @@ stays open and is run when drafts arrive.
 3. Lists sharing a definition keep one count, with a restart taking effect at its first item.
 4. A deleted paragraph mark joins the two paragraphs.
 5. Text boxes and hidden text are not read.
-7. (Re-review) Paragraphs in content controls and custom XML, inside table cells or not, and in nested tables are read
-   in document order; the first fix had read only a cell's direct paragraphs.
 6. The accepted and rejected readings of one draft get separate app reports, and the print's title says which it
    shows.
+7. (Re-review) Paragraphs in content controls and custom XML, inside table cells or not, and in nested tables are read
+   in document order; the first fix had read only a cell's direct paragraphs.
+8. (Follow-up) Embedded documents (`altChunk`, `subDoc`) are not read; they are counted and named in the output.
 
 The stronger gate also found that Word's non-breaking-hyphen mark was read as a plain hyphen. It is now read as the
 non-breaking hyphen character itself, which the parser already treats as a hyphen.
@@ -1352,10 +1353,9 @@ non-breaking hyphen character itself, which the parser already treats as a hyphe
 - Until real drafts are tried, Word input is "checked on public bills only".
 - Old .doc files must be saved as .docx first.
 
-**Index note:** the Code index (var/) had to be rebuilt after the working space was reset. `ramseyer sync` now fails:
-OLRC's current release point links read "119-162not155", while the page heading reads "119-162". The pinned release
-point is 119-134, so rebuilding the pinned index needs a sync from OLRC's prior release points. That is a separate
-fix. M7's gate does not use the index.
+**Index note:** rebuilding the Code index after the reset needed a fix to `ramseyer sync`; see the next section.
+M7's gate does not use the index.
+
 ## Rebuilding var/ after a reset (2026-12-22, branch claude/sync-pinned)
 
 The working space was reset during a seven-week pause, and everything under var/ was lost. Rebuilding it found two
