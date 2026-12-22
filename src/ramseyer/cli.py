@@ -151,7 +151,8 @@ def _draft_line(r: dict) -> str:
     """How a Word draft was read, in one line."""
     return (f"Word draft: tracked changes {r['tracked_changes']}ed ({r['insertions']} insertions, {r['deletions']} "
             f"deletions, {r['moves']} moves); {r['comments']} comments and {r['footnotes']} footnotes not read as "
-            f"draft text; {r['auto_numbered']} paragraphs numbered by Word")
+            f"draft text; {r['auto_numbered']} paragraphs numbered by Word"
+            + (f"; {r['skipped_blocks']} embedded documents NOT read" if r.get("skipped_blocks") else ""))
 
 
 @app.command("app")

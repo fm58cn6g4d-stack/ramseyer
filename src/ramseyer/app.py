@@ -78,7 +78,9 @@ go.onclick = async () => {
     esc(i.source) + '</td><td>' + esc(i.detail) + '</td></tr>').join('');
   const w = d.draft ? '<p class="muted">Word draft: tracked changes ' + esc(d.draft.tracked_changes) + 'ed (' +
     d.draft.insertions + ' insertions, ' + d.draft.deletions + ' deletions); ' + d.draft.comments +
-    ' comments and ' + d.draft.footnotes + ' footnotes not read as draft text.</p>' : '';
+    ' comments and ' + d.draft.footnotes + ' footnotes not read as draft text.' +
+    (d.draft.skipped_blocks ? ' <span class="err">' + d.draft.skipped_blocks +
+     ' embedded documents were NOT read.</span>' : '') + '</p>' : '';
   document.getElementById('p-sum').innerHTML = w + '<p>' + counts + '</p><p class="muted">Release point ' +
     esc(d.release_point) + ' · input ' + esc(d.input_hash.slice(0, 12)) + ' · ' + esc(d.generated) + '</p>' +
     '<p><a href="/report/' + d.id + '/comparative.docx" download>Download the Word version</a></p>' +

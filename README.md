@@ -11,7 +11,7 @@ Status: M0–M6c built; see `records/milestones.md`. Merge rules: `CONTRIBUTING.
 ```sh
 uv venv -p python3.11 .venv && uv pip install -p .venv/bin/python -e '.[dev]'
 cp .env.example .env            # API_DATA_GOV_KEY (free, api.data.gov), RAMSEYER_CONTACT
-.venv/bin/ramseyer sync          # download and index the current release point (~3 min, ~1.6 GB)
+.venv/bin/ramseyer sync          # download and index the pinned release point (~3 min, ~1.6 GB); --release current for the newest
 ```
 
 ## Statute tools
