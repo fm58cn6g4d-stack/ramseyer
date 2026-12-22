@@ -55,15 +55,18 @@ def sync(force: bool = typer.Option(False, help="Rebuild the release point even 
 
 
 @app.command()
-def parse(draft: str = typer.Argument(..., help="Path to a .txt or .md draft, or published bill XML (.xml)."),
-          out: str = typer.Option(None, help="Write the IR JSON here (default: print a summary).")) -> None:
+def parse(draft: str = typer.Argument(..., help="Path to a Word (.docx), .txt or .md draft, or published bill XML (.xml)."),
+          out: str = typer.Option(None, help="Write the IR JSON here (default: print a summary)."),
+          changes: str = typer.Option("accept", help="Word tracked changes: accept (default) or reject.")) -> None:
     """Parse a draft into amendatory instructions (IR). Drafts stay local; nothing is sent anywhere."""
     from pathlib import Path
 
+    from ramseyer.analyze import read_draft
     from ramseyer.parse import parse_text
-    from ramseyer.parse.xmltext import render
     path = Path(draft)
-    text = render(path) if path.suffix.lower() == ".xml" else path.read_text(encoding="utf-8")
+    text, report = read_draft(path.name, path.read_bytes(), changes)
+    if report:
+        typer.echo(_draft_line(report))
     result = parse_text(text)
     if out:
         Path(out).write_text(result.model_dump_json(indent=1))
@@ -114,18 +117,28 @@ def statute(tool: str = typer.Argument(..., help="resolve_cite, get_section, cit
 
 
 @app.command()
-def analyze(draft: str = typer.Argument(..., help="Path to a .txt or .md draft, or published bill XML (.xml)."),
-            out: str = typer.Option("report", help="Report folder to write.")) -> None:
+def analyze(draft: str = typer.Argument(..., help="Path to a Word (.docx), .txt or .md draft, or published bill XML (.xml)."),
+            out: str = typer.Option("report", help="Report folder to write."),
+            changes: str = typer.Option("accept", help="Word tracked changes: accept (default) or reject.")) -> None:
     """Analyze a draft and write its report folder: the comparative print (HTML and Word) and the instruction list.
     Drafts stay local; nothing is sent anywhere."""
     from pathlib import Path
 
     from ramseyer.analyze import analyze as run, write_report
     path = Path(draft)
-    a = run(path.name, path.read_bytes())
+    a = run(path.name, path.read_bytes(), changes)
+    if a.draft:
+        typer.echo(_draft_line(a.draft))
     for f in write_report(a, Path(out)):
         typer.echo(f"  {f}")
     typer.echo(", ".join(f"{v} {k}" for k, v in sorted(a.counts.items())) + f" (release point {a.release_point})")
+
+
+def _draft_line(r: dict) -> str:
+    """How a Word draft was read, in one line."""
+    return (f"Word draft: tracked changes {r['tracked_changes']}ed ({r['insertions']} insertions, {r['deletions']} "
+            f"deletions, {r['moves']} moves); {r['comments']} comments and {r['footnotes']} footnotes not read as "
+            f"draft text; {r['auto_numbered']} paragraphs numbered by Word")
 
 
 @app.command("app")
