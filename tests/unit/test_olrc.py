@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import re
+
 import pytest
 
 from ramseyer.data import olrc
@@ -79,3 +81,21 @@ def test_classification_fields_running_into_the_next_column():
         ("114-95", "tr to 99/7971", "4001(a)(4)(A), (B), (C)(ii)", "1966"),
         ("119-4", "", "2207(a)-(e)", "43, 44"),
         ("119-25", "nt ed chg", "", "408")]
+
+
+def test_release_point_except_for_a_law_reads_as_olrcs_not_label():
+    """OLRC's heading "Public Law 119-162, except for Public Law 119-155" names the archive's "119-162not155"."""
+    page = (FIX / "olrc_download_excerpt.html").read_text()
+    page = page.replace("119/134/", "119/162not155/").replace("@119-134", "@119-162not155")
+    page = re.sub(r"(releasepointinformation[^>]*>[^<]*?)Public Law 119-134", r"\1Public Law 119-162, except for "
+                  r"Public Law 119-155", page)
+    assert olrc.parse_release_point(page, BASE).label == "119-162not155"
+
+
+def test_a_prior_release_point_page_is_found_by_its_label():
+    page = ('<ul><li class="releasepoint"><a class="releasepoint" href="download/119-136.html">Public Law 119-136</a>'
+            '</li><li class="releasepoint"><a class="releasepoint" href="download/119-134.html">Public Law 119-134</a>'
+            '</li></ul>')
+    base = "https://uscode.house.gov/priorreleasepoints.html"
+    assert olrc.prior_page(page, base, "119-134") == "https://uscode.house.gov/download/119-134.html"
+    assert olrc.prior_page(page, base, "119-13") is None

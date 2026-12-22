@@ -41,6 +41,16 @@ def parse_release_point(page: str, base: str) -> ReleasePoint:
     if not m:
         raise ValueError("release point heading not found on download page")
     label = m.group(1)
+    # "Public Law 119-162, except for Public Law 119-155" (or "Public Laws 119-60 and 119-65"): OLRC's link label is
+    # "119-162not155" (not60not65), as the archive names it.
+    rest = heading[m.end():]
+    exc = re.match(r"\s*,?\s*except\s+for\s+Public\s+Laws?\s+(.*)", rest, re.I | re.S)
+    if exc and "not" not in label:
+        congress = label.split("-")[0]
+        for c, n in re.findall(r"(\d+)-(\d+)", exc.group(1)):
+            if c != congress:
+                raise ValueError(f"release point {label} excludes a law of another Congress ({c}-{n})")
+            label += f"not{n}"
     text = " ".join(doc.xpath("//p[contains(@class,'releasepointdescription')]//text()"))
     d = DATE_RE.search(" ".join(text.split()))
     rp = ReleasePoint(label=label, date=d.group(1) if d else None)
@@ -64,6 +74,17 @@ def parse_release_point(page: str, base: str) -> ReleasePoint:
     if not rp.xml_titles:
         raise ValueError("no per-title XML links found on download page")
     return rp
+
+
+def prior_page(page: str, base: str, label: str) -> str | None:
+    """The URL of OLRC's own page for prior release point `label` ("119-134", "119-73not60"), from the prior release
+    points list, or None when it is not listed."""
+    doc = lhtml.fromstring(page)
+    for a in doc.xpath('//a[contains(@class,"releasepoint")]'):
+        href = a.get("href") or ""
+        if href.rsplit("/", 1)[-1].removesuffix(".html") == label:
+            return urljoin(base, href)
+    return None
 
 
 @dataclass(frozen=True)
