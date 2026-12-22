@@ -39,8 +39,9 @@ table { border-collapse: collapse; width: 100%; font-size: .9rem; } td, th { bor
 </style></head><body><main>
 <h1>ramseyer</h1><div class="muted">Maps a draft bill onto the U.S. Code. Runs on this computer only; nothing is
 uploaded. Code checked against release point __RP__.</div>
-<div id="drop">Drop a draft here (.txt, .md or bill .xml), or click to choose a file<br>
-<span class="muted" id="fname">No file chosen</span><input type="file" id="file" accept=".txt,.md,.xml" hidden></div>
+<div id="drop">Drop a draft here (Word .docx, .txt, .md or bill .xml), or click to choose a file<br>
+<span class="muted" id="fname">No file chosen</span><input type="file" id="file" accept=".docx,.txt,.md,.xml" hidden></div>
+<label class="muted"><input type="checkbox" id="reject"> Word drafts: reject tracked changes (default: accept them)</label><br>
 <button id="go" disabled>Analyze</button> <span class="muted" id="state"></span>
 <div id="results" hidden>
 <div class="tabs"><button data-p="sum" class="on">Summary</button><button data-p="committee">Comparative print
@@ -63,7 +64,8 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 go.onclick = async () => {
   go.disabled = true; document.getElementById('state').textContent = 'Analyzing… (a large bill can take a few minutes)';
-  const r = await fetch('/analyze?name=' + encodeURIComponent(chosen.name),
+  const r = await fetch('/analyze?name=' + encodeURIComponent(chosen.name) +
+                        (document.getElementById('reject').checked ? '&changes=reject' : ''),
                         {method: 'POST', headers: {'X-Token': TOKEN}, body: chosen});
   const d = await r.json(); go.disabled = false;
   if (!r.ok) { document.getElementById('state').innerHTML = '<span class="err">' + esc(d.error) + '</span>'; return; }
@@ -74,7 +76,10 @@ go.onclick = async () => {
   const counts = Object.entries(d.counts).map(([k, v]) => '<b>' + v + '</b> ' + esc(k)).join(' · ');
   const rows = d.instructions.map(i => '<tr><td>' + esc(i.status) + '</td><td>' + esc(i.target) + '</td><td>' +
     esc(i.source) + '</td><td>' + esc(i.detail) + '</td></tr>').join('');
-  document.getElementById('p-sum').innerHTML = '<p>' + counts + '</p><p class="muted">Release point ' +
+  const w = d.draft ? '<p class="muted">Word draft: tracked changes ' + esc(d.draft.tracked_changes) + 'ed (' +
+    d.draft.insertions + ' insertions, ' + d.draft.deletions + ' deletions); ' + d.draft.comments +
+    ' comments and ' + d.draft.footnotes + ' footnotes not read as draft text.</p>' : '';
+  document.getElementById('p-sum').innerHTML = w + '<p>' + counts + '</p><p class="muted">Release point ' +
     esc(d.release_point) + ' · input ' + esc(d.input_hash.slice(0, 12)) + ' · ' + esc(d.generated) + '</p>' +
     '<p><a href="/report/' + d.id + '/comparative.docx" download>Download the Word version</a></p>' +
     '<table><tr><th>Status</th><th>Target</th><th>Instruction</th><th>Why</th></tr>' + rows + '</table>';
@@ -136,16 +141,19 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                     self.headers.get("X-Token") != token:
                 return self._send(403, json.dumps({"error": "not allowed"}).encode(), "application/json")
             from urllib.parse import parse_qs, urlparse
-            name = parse_qs(urlparse(self.path).query).get("name", ["draft.txt"])[0]
+            query = parse_qs(urlparse(self.path).query)
+            name = query.get("name", ["draft.txt"])[0]
+            changes = "reject" if query.get("changes", [""])[0] == "reject" else "accept"
             data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             try:
-                a = analyze(name, data)
+                a = analyze(name, data, changes)
             except ValueError as e:
                 return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
-            rid = a.input_hash[:16]
+            # The same draft read with tracked changes accepted and rejected gets two reports (review of #29).
+            rid = a.input_hash[:15] + ("r" if changes == "reject" else "a")
             write_report(a, root / rid)
             body = {"id": rid, "counts": a.counts, "instructions": a.instructions, "release_point": a.release_point,
-                    "input_hash": a.input_hash, "generated": a.generated}
+                    "input_hash": a.input_hash, "generated": a.generated, "draft": a.draft}
             self._send(200, json.dumps(body, ensure_ascii=False).encode(), "application/json")
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

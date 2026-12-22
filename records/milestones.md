@@ -1288,3 +1288,71 @@ Only a note the Code index confirms (the resolver found it, with a note id) is p
 (M6e step 3, Act text in notes, stays open).
 
 M8 gate: PASS (927 sections round-trip, 0 mismatches, 0 missing markers, renders OK, golden unchanged).
+
+## M7: Word ingestion (2026-12-22, branch claude/m7-word)
+
+**Gate as planned:** "Five real drafts parse, with tracked changes and manual numbering handled." No real drafts are
+available. Espen chose (2026-12-22) to measure on public bills instead. This is a weaker check; the real-draft check
+stays open and is run when drafts arrive.
+
+**Built:**
+- **`parse/docx.py`, `read_docx`:** reads the document's own XML.
+  - Tracked changes are accepted by default or rejected on request (`--changes reject`, or the app's checkbox). Moves
+    are read once, at their new place. The counts are always reported.
+  - Word's automatic numbering, direct or through a paragraph style, is written out as text. Labels are computed from
+    numbering.xml the way Word counts them: start values, overrides, deeper levels restarting.
+  - Soft line breaks, tabs and non-breaking spaces become spaces, so a broken line stays one instruction.
+  - Comment and footnote references are dropped and counted.
+  - Tables are read cell by cell in reading order.
+- **Wired in:**
+  - `ramseyer parse` and `ramseyer analyze` accept .docx. They print how the draft was read, and `run.json` records it.
+  - The app accepts .docx, has a "reject tracked changes" checkbox, and shows the counts in the summary.
+  - An old binary .doc, or a damaged file, is refused with a reason.
+- **`parse/docx_build.py`:** writes a draft's text into a .docx in four forms (plain; typed numbering with a tab; Word
+  numbering; hazards), for the tests and the gate. It reshapes text it is given and never supplies statute text.
+- **Tests:** `tests/unit/test_docx.py` has one test per Word hazard the plan names: typed numbering, Word numbering
+  over three levels with restarts, style numbering, smart and GPO quotes, tracked changes both ways, moves, comments
+  and footnotes, soft breaks, a table in quoted text, non-breaking characters, and read-back of the built forms.
+
+**Gate (`scripts/m7_gate.py` -> `var/m7_gate.md`): PASS** (after the review of #29 made it harder).
+- **15 public bills with 2,178 instructions:** 13 reported House bills and 2 introduced ones; H.R. 3838 alone has 1,171.
+  Every bill carries instructions; two with none were replaced.
+- **Each bill as six Word files:** four built here, plus the Word-numbering and hazards forms re-saved by LibreOffice,
+  an independent writer.
+- **Every file gives exactly the instructions of the bill's own text,** field by field: location, op, target, quotes,
+  unit, redesignations, occurrence.
+- **Word numbering is counted, not dictated:** 7,884 numbered paragraphs in 1,228 lists.
+  - Each section starts a list, and a list restarts only where Word's counting cannot print the bill's label.
+  - LibreOffice writes restarts its own way (the override on the first item, a plain continuation after it); both
+    forms read the same.
+- **Rejecting tracked changes gives the whole text before the changes,** compared line by line (deleted words back,
+  inserted words gone, deleted paragraph breaks kept), on the LibreOffice re-saves too.
+
+**Review of #29: six reader defects fixed, each with a regression test:**
+1. Text inserted and then deleted no longer leaks back in when changes are rejected.
+2. A deleted numbered paragraph takes no number.
+3. Lists sharing a definition keep one count, with a restart taking effect at its first item.
+4. A deleted paragraph mark joins the two paragraphs.
+5. Text boxes and hidden text are not read.
+7. (Re-review) Paragraphs in content controls and custom XML, inside table cells or not, and in nested tables are read
+   in document order; the first fix had read only a cell's direct paragraphs.
+6. The accepted and rejected readings of one draft get separate app reports, and the print's title says which it
+   shows.
+
+The stronger gate also found that Word's non-breaking-hyphen mark was read as a plain hyphen. It is now read as the
+non-breaking hyphen character itself, which the parser already treats as a hyphen.
+
+**What this does not show:**
+- The builder's Word numbering is placed using the same counting rule the reader uses. The independent check of the
+  counting is the LibreOffice re-save, which rewrites the numbering in its own form; the builder alone proves nothing
+  about it.
+- The hazards are ones ramseyer's own builder puts in. Real drafts will hold forms not tried here: list styles Word
+  itself writes, fields, text boxes, headers, documents built from committee templates, and the drafting errors the
+  tool exists to catch.
+- Until real drafts are tried, Word input is "checked on public bills only".
+- Old .doc files must be saved as .docx first.
+
+**Index note:** the Code index (var/) had to be rebuilt after the working space was reset. `ramseyer sync` now fails:
+OLRC's current release point links read "119-162not155", while the page heading reads "119-162". The pinned release
+point is 119-134, so rebuilding the pinned index needs a sync from OLRC's prior release points. That is a separate
+fix. M7's gate does not use the index.

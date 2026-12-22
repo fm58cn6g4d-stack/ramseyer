@@ -15,7 +15,7 @@ def test_the_app_analyzes_a_draft_and_serves_its_report(tmp_path, monkeypatch):
                                 docx=b"PK", instructions=[{"id": "s#0", "status": "CLEAN", "target": "t",
                                                            "source": "s", "detail": ""}])
     monkeypatch.setattr(analyze_mod, "resolver", lambda: SimpleNamespace(ix=SimpleNamespace(release_point="1-1")))
-    monkeypatch.setattr(analyze_mod, "analyze", lambda name, data: fake)
+    monkeypatch.setattr(analyze_mod, "analyze", lambda name, data, changes="accept": fake)
     server = make_server(0, tmp_path)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
@@ -34,6 +34,11 @@ def test_the_app_analyzes_a_draft_and_serves_its_report(tmp_path, monkeypatch):
         body = json.loads(urllib.request.urlopen(req).read())
         assert body["counts"] == {"CLEAN": 1}
         assert urllib.request.urlopen(f"{base}/report/{body['id']}/comparative.html").read() == b"<p>print</p>"
+        # The same draft with tracked changes rejected is a separate report, not written over (review of #29).
+        req = urllib.request.Request(base + "/analyze?name=d.txt&changes=reject", data=b"x", method="POST",
+                                     headers={"X-Token": token, "Origin": base})
+        rejected = json.loads(urllib.request.urlopen(req).read())
+        assert rejected["id"] != body["id"] and (rejected["id"][-1], body["id"][-1]) == ("r", "a")
         try:
             urllib.request.urlopen(f"{base}/report/{body['id']}/run.json")
             raise AssertionError("served a file outside the print")
@@ -45,8 +50,10 @@ def test_the_app_analyzes_a_draft_and_serves_its_report(tmp_path, monkeypatch):
 
 def test_an_unsupported_draft_is_refused_with_a_reason():
     import pytest
-    with pytest.raises(ValueError, match="Word drafts come with M7"):
-        analyze_mod.draft_text("bill.docx", b"PK")
+    with pytest.raises(ValueError, match="ramseyer reads Word"):
+        analyze_mod.draft_text("bill.doc", b"\xd0\xcf")             # the old binary Word format
+    with pytest.raises(ValueError, match="could not read the Word file"):
+        analyze_mod.draft_text("bill.docx", b"PK")                   # damaged: not a Word package
 
 
 def test_a_rebound_domain_or_another_origin_is_refused(tmp_path, monkeypatch):
