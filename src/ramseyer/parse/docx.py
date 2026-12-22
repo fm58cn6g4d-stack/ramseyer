@@ -239,19 +239,26 @@ def read_docx(data: bytes, changes: str = "accept") -> DocxText:
         if pending.strip():
             lines.append(re.sub(r"[\s\u00a0\u2007\u202f]+", " ", pending).strip())
 
-    run_of: list = []
-    for child in body:
-        name = etree.QName(child).localname
-        if name == "p":
-            run_of.append(child)
-            continue
-        read(run_of)
-        run_of = []
-        if name == "tbl":
-            report["tables"] += 1
-            for cell in child.iter(q("tc")):
-                read([p for p in cell if isinstance(p.tag, str) and etree.QName(p).localname == "p"])
-        elif name == "sdt":                                     # a content control wrapping paragraphs
-            read(list(child.iter(q("p"))))
-    read(run_of)
+    def container(el) -> None:
+        """A block container's content in document order: paragraphs, and inside tables (cell by cell, nested tables
+        in place), content controls (w:sdt) and custom XML wrappers, at any depth (review of #29). Paragraphs in a row
+        are read together, so a removed paragraph mark joins only within the same container."""
+        run: list = []
+        for child in el:
+            if not isinstance(child.tag, str):
+                continue
+            name = etree.QName(child).localname
+            if name == "p":
+                run.append(child)
+                continue
+            if name in ("tbl", "tr", "tc", "sdt", "sdtContent", "customXml", "smartTag"):
+                read(run)
+                run = []
+                if name == "tbl":
+                    report["tables"] += 1
+                container(child)
+            # anything else (properties, bookmarks, section properties) holds no draft text
+        read(run)
+
+    container(body)
     return DocxText("\n".join(lines) + "\n", changes, report)

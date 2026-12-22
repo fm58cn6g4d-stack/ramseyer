@@ -1334,6 +1334,8 @@ stays open and is run when drafts arrive.
 3. Lists sharing a definition keep one count, with a restart taking effect at its first item.
 4. A deleted paragraph mark joins the two paragraphs.
 5. Text boxes and hidden text are not read.
+7. (Re-review) Paragraphs in content controls and custom XML, inside table cells or not, and in nested tables are read
+   in document order; the first fix had read only a cell's direct paragraphs.
 6. The accepted and rejected readings of one draft get separate app reports, and the print's title says which it
    shows.
 
@@ -1341,6 +1343,9 @@ The stronger gate also found that Word's non-breaking-hyphen mark was read as a 
 non-breaking hyphen character itself, which the parser already treats as a hyphen.
 
 **What this does not show:**
+- The builder's Word numbering is placed using the same counting rule the reader uses. The independent check of the
+  counting is the LibreOffice re-save, which rewrites the numbering in its own form; the builder alone proves nothing
+  about it.
 - The hazards are ones ramseyer's own builder puts in. Real drafts will hold forms not tried here: list styles Word
   itself writes, fields, text boxes, headers, documents built from committee templates, and the drafting errors the
   tool exists to catch.

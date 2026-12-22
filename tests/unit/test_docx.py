@@ -192,3 +192,15 @@ def test_review_29_text_boxes_and_hidden_text_are_not_draft_text():
     out = read_docx(doc(p(r("Visible "), hidden, box, r("text."))))
     assert out.text.strip() == "Visible text."
     assert out.report["hidden"] == 1 and out.report["text_boxes"] >= 1
+
+
+def test_review_29_paragraphs_in_content_controls_and_nested_tables_are_read_in_order():
+    sdt = f"<w:sdt><w:sdtContent>{p(r('In a control.'))}</w:sdtContent></w:sdt>"
+    custom = f"<w:customXml>{p(r('In custom XML.'))}</w:customXml>"
+    inner = f"<w:tbl><w:tr><w:tc>{p(r('Inner cell.'))}</w:tc></w:tr></w:tbl>"
+    outer = (f"<w:tbl><w:tr><w:tc>{p(r('Cell start.'))}{sdt}{inner}{p(r('Cell end.'))}</w:tc>"
+             f"<w:tc>{custom}</w:tc></w:tr></w:tbl>")
+    out = read_docx(doc(p(r("Before.")) + outer + sdt + p(r("After."))))
+    assert out.text.splitlines() == ["Before.", "Cell start.", "In a control.", "Inner cell.", "Cell end.",
+                                     "In custom XML.", "In a control.", "After."]
+    assert out.report["tables"] == 2
