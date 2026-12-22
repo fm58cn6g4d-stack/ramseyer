@@ -93,7 +93,9 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
         ver = version("ramseyer")
     except PackageNotFoundError:
         ver = "dev"
-    meta = dict(title=Path(name).name, release_point=r.ix.release_point, input_hash=hashlib.sha256(data).hexdigest(),
+    # A Word draft's print says which reading it shows: tracked changes accepted or rejected (review of #29).
+    shown = Path(name).name + (f" (tracked changes {draft['tracked_changes']}ed)" if draft else "")
+    meta = dict(title=shown, release_point=r.ix.release_point, input_hash=hashlib.sha256(data).hexdigest(),
                 generated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), version=ver)
     status = {}
     for tr in run.traces:

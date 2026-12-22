@@ -120,7 +120,7 @@ def test_a_table_inside_quoted_text_is_read_cell_by_cell_in_order():
 
 def test_non_breaking_spaces_and_hyphens_read_as_plain_characters():
     out = read_docx(doc(p(r("Section\u00a02 of title\u00a042"), "<w:r><w:noBreakHyphen/></w:r>", r("A"))))
-    assert out.text.strip() == "Section 2 of title 42-A"
+    assert out.text.strip() == "Section 2 of title 42\u2011A"
 
 
 @pytest.mark.parametrize("variant", ["plain", "tabbed", "auto", "hazards"])
@@ -135,3 +135,60 @@ def test_built_drafts_read_back_as_the_same_instructions(variant):
 def test_bad_change_mode_is_refused():
     with pytest.raises(ValueError):
         read_docx(doc(p(r("x"))), "report")
+
+
+DEL_MARK = '<w:pPr><w:rPr><w:del w:id="9" w:author="x"/></w:rPr></w:pPr>'
+LIST = ('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/>'
+        '<w:lvlText w:val="(%1)"/></w:lvl></w:abstractNum>')
+
+
+def numbered(nid, text, extra=""):
+    return f'<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="{nid}"/></w:numPr>{extra}</w:pPr>{r(text)}</w:p>'
+
+
+@pytest.mark.parametrize("mode", ["accept", "reject"])
+def test_review_29_text_inserted_then_deleted_is_gone_either_way(mode):
+    body = p(r("kept "), '<w:ins w:id="1" w:author="x"><w:del w:id="2" w:author="x"><w:r><w:delText>gone </w:delText>'
+             '</w:r></w:del></w:ins>', r("words"))
+    assert read_docx(doc(body), mode).text.strip() == "kept words"
+
+
+def test_review_29_a_deleted_numbered_paragraph_takes_no_number():
+    deleted = ('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:rPr><w:del w:id="3" '
+               'w:author="x"/></w:rPr></w:pPr><w:del w:id="4" w:author="x"><w:r><w:delText>Struck item.</w:delText>'
+               '</w:r></w:del></w:p>')
+    body = numbered(1, "First.") + deleted + numbered(1, "Second.")
+    numbering = LIST + '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+    assert read_docx(doc(body, numbering)).text.splitlines() == ["(a) First.", "(b) Second."]
+    assert read_docx(doc(body, numbering), "reject").text.splitlines() == ["(a) First.", "(b) Struck item.",
+                                                                           "(c) Second."]
+
+
+def test_review_29_lists_sharing_a_definition_continue_unless_restarted():
+    numbering = LIST + ('<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+                        '<w:num w:numId="2"><w:abstractNumId w:val="0"/></w:num>'
+                        '<w:num w:numId="3"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0">'
+                        '<w:startOverride w:val="1"/></w:lvlOverride></w:num>')
+    body = numbered(1, "One.") + numbered(1, "Two.") + numbered(2, "Three.") + numbered(3, "Restarted.") + \
+        numbered(3, "Next.")
+    assert read_docx(doc(body, numbering)).text.splitlines() == ["(a) One.", "(b) Two.", "(c) Three.",
+                                                                 "(a) Restarted.", "(b) Next."]
+
+
+def test_review_29_a_deleted_paragraph_mark_joins_the_two_paragraphs():
+    half = AMEND.index(" is amended")
+    body = p(r("SEC. 2. AMENDMENT.")) + p(r(AMEND[:half]), ppr=DEL_MARK) + p(r(AMEND[half:]))
+    assert read_docx(doc(body)).text.splitlines() == ["SEC. 2. AMENDMENT.", AMEND]
+    assert read_docx(doc(body), "reject").text.splitlines() == ["SEC. 2. AMENDMENT.", AMEND[:half],
+                                                                AMEND[half:].strip()]
+
+
+def test_review_29_text_boxes_and_hidden_text_are_not_draft_text():
+    mc = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+    box = (f'<mc:AlternateContent xmlns:mc="{mc}"><mc:Choice Requires="wps"><w:r><w:drawing><w:txbxContent>'
+           f'{p(r("Box text."))}</w:txbxContent></w:drawing></w:r></mc:Choice><mc:Fallback><w:r><w:pict>'
+           f'<w:txbxContent>{p(r("Box text."))}</w:txbxContent></w:pict></w:r></mc:Fallback></mc:AlternateContent>')
+    hidden = '<w:r><w:rPr><w:vanish/></w:rPr><w:t>secret </w:t></w:r>'
+    out = read_docx(doc(p(r("Visible "), hidden, box, r("text."))))
+    assert out.text.strip() == "Visible text."
+    assert out.report["hidden"] == 1 and out.report["text_boxes"] >= 1

@@ -55,10 +55,15 @@ def _fmt(n: int, fmt: str) -> str:
 
 
 class Numbering:
-    """Word's list counters: each numId has its levels (format, text, start), from its abstractNum and overrides."""
+    """Word's list counters. Each numId has its levels (format, text, start) from its abstractNum and overrides. All
+    numIds that share an abstractNum advance one count, as Word does (review of #29); a numId's startOverride resets
+    that count at the numId's first paragraph. Word writes a restarted list either way: one numId with the override
+    throughout, or (as LibreOffice re-saves it) the override on the first item and a plain numId after it."""
 
     def __init__(self, xml: bytes | None):
         self.levels: dict[str, dict[int, tuple[str, str, int]]] = {}
+        self.key: dict[str, str] = {}                       # numId -> the counter it advances (its abstractNum)
+        self.reset: dict[str, dict[int, int]] = {}          # numId -> {level: start} applied at its first use
         self.count: dict[str, dict[int, int]] = {}
         if not xml:
             return
@@ -69,16 +74,22 @@ class Numbering:
         for num in root.iter(q("num")):
             nid = num.get(q("numId"))
             ref = num.find(q("abstractNumId"))
-            lv = dict(abstract.get(ref.get(q("val")) if ref is not None else "", {}))
+            aid = ref.get(q("val")) if ref is not None else ""
+            lv = dict(abstract.get(aid, {}))
+            reset = {}
             for o in num.iter(q("lvlOverride")):
                 i = int(o.get(q("ilvl")))
                 inner = o.find(q("lvl"))
                 if inner is not None:
                     lv[i] = self._level(inner)
+                    reset[i] = lv[i][2]
                 start = o.find(q("startOverride"))
                 if start is not None and i in lv:
                     lv[i] = (lv[i][0], lv[i][1], int(start.get(q("val"))))
+                    reset[i] = lv[i][2]
             self.levels[nid] = lv
+            self.key[nid] = f"abs:{aid}"
+            self.reset[nid] = reset
 
     @staticmethod
     def _level(lv) -> tuple[str, str, int]:
@@ -92,12 +103,14 @@ class Numbering:
         if not levels or ilvl not in levels or nid == "0":
             return ""
         fmt, text, start = levels[ilvl]
-        counts = self.count.setdefault(nid, {})
+        counts = self.count.setdefault(self.key[nid], {})
+        for lv, s in self.reset.pop(nid, {}).items():       # the override restarts the count, once
+            counts[lv] = s - 1
         counts[ilvl] = counts.get(ilvl, start - 1) + 1
         for deeper in [k for k in counts if k > ilvl]:          # a new item restarts the levels below it
             del counts[deeper]
         if fmt in ("none", "bullet"):
-            return "" if fmt == "none" else ""
+            return ""
         out = text
         for k in range(ilvl + 1):
             lvl_fmt = levels.get(k, ("decimal", "", 1))[0]
@@ -129,83 +142,116 @@ def read_docx(data: bytes, changes: str = "accept") -> DocxText:
         numbering = Numbering(z.read("word/numbering.xml") if "word/numbering.xml" in names else None)
         styled = _style_numbering(z.read("word/styles.xml") if "word/styles.xml" in names else None)
     report = {k: 0 for k in ("insertions", "deletions", "moves", "comments", "footnotes", "endnotes", "tables",
-                             "auto_numbered", "soft_breaks")}
-    added = {"ins", "moveTo"} if changes == "accept" else {"del", "moveFrom"}
+                             "auto_numbered", "soft_breaks", "text_boxes", "hidden", "joined_paragraphs")}
+    # Accepting keeps insertions and drops deletions; rejecting does the opposite. A text is kept only when no change
+    # wrapper around it is dropped, so text inserted and then deleted is gone either way (review of #29).
     dropped = {"del", "moveFrom"} if changes == "accept" else {"ins", "moveTo"}
+    MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
 
-    def run_text(el) -> str:
-        parts = []
-        for c in el.iter():
-            tag = etree.QName(c).localname if isinstance(c.tag, str) else ""
-            if tag in ("t", "delText", "instrText"):
-                if tag == "instrText":
-                    continue                                    # a field's code, not its shown result
-                # Only text whose nearest change wrapper is kept counts (an ins inside a del is dropped, etc.).
-                if _kept(c):
-                    parts.append(c.text or "")
-            elif tag in ("tab", "ptab") and _kept(c):
-                parts.append(" ")
-            elif tag in ("br", "cr") and _kept(c):
-                if c.get(q("type")) in (None, "textWrapping"):
-                    report["soft_breaks"] += 1
-                    parts.append(" ")
-            elif tag == "noBreakHyphen" and _kept(c):
-                parts.append("-")
-            elif tag == "softHyphen":
-                pass
-        return "".join(parts)
-
-    def _kept(node) -> bool:
+    def kept(node) -> bool:
         for anc in node.iterancestors():
             name = etree.QName(anc).localname
             if name in dropped:
                 return False
-            if name in added or name == "p":
+            if name == "p":
                 return True
         return True
 
-    def paragraph(p) -> str | None:
+    def hidden(run) -> bool:
+        v = run.find(f"{q('rPr')}/{q('vanish')}")
+        return v is not None and v.get(q("val"), "true") not in ("0", "false", "off")
+
+    def walk(el, parts: list[str]) -> None:
+        for c in el:
+            if not isinstance(c.tag, str):
+                continue
+            tag = etree.QName(c).localname
+            if tag == "txbxContent":                            # a text box: not the paragraph's own text
+                report["text_boxes"] += 1
+                continue
+            if c.tag == f"{{{MC}}}Fallback":                    # the old-Word copy of a drawing's content
+                continue
+            if tag == "r" and hidden(c):
+                report["hidden"] += 1
+                continue
+            if tag in ("t", "delText"):
+                if kept(c):
+                    parts.append(c.text or "")
+            elif tag in ("instrText", "delInstrText", "pPr", "rPr"):
+                continue                                        # a field's code, or properties: not text
+            elif tag in ("tab", "ptab"):
+                if kept(c):
+                    parts.append(" ")
+            elif tag in ("br", "cr"):
+                if kept(c) and c.get(q("type")) in (None, "textWrapping"):
+                    report["soft_breaks"] += 1
+                    parts.append(" ")
+            elif tag == "noBreakHyphen":
+                if kept(c):
+                    parts.append("\u2011")            # Word's non-breaking hyphen is that character
+            else:
+                walk(c, parts)
+
+    def mark_removed(p) -> bool:
+        """The paragraph's own mark is gone in this reading, so it runs on into the next paragraph."""
+        rpr = p.find(f"{q('pPr')}/{q('rPr')}")
+        return rpr is not None and any(rpr.find(q(n)) is not None for n in dropped)
+
+    def label_of(p) -> str:
         ppr = p.find(q("pPr"))
-        for name in ("ins", "del", "moveFrom", "moveTo"):
-            for _ in p.iter(q(name)):
-                report["insertions" if name == "ins" else "deletions" if name == "del" else "moves"] += 1
-        report["comments"] += sum(1 for _ in p.iter(q("commentReference")))
-        report["footnotes"] += sum(1 for _ in p.iter(q("footnoteReference")))
-        report["endnotes"] += sum(1 for _ in p.iter(q("endnoteReference")))
-        # A paragraph whose own mark is a tracked insertion that is rejected (or a deletion that is accepted) is gone
-        # when it holds no kept text; its kept text, if any, still reads as its own line.
-        text = re.sub(r"[\s\u00a0\u2007\u202f]+", " ", run_text(p)).strip()
-        label = ""
         num = ppr.find(q("numPr")) if ppr is not None else None
         style = ppr.find(q("pStyle")) if ppr is not None else None
         if num is not None and num.find(q("numId")) is not None:
             il = num.find(q("ilvl"))
-            label = numbering.label(num.find(q("numId")).get(q("val")), int(il.get(q("val"))) if il is not None else 0)
-        elif style is not None and style.get(q("val")) in styled:
+            return numbering.label(num.find(q("numId")).get(q("val")), int(il.get(q("val"))) if il is not None else 0)
+        if style is not None and style.get(q("val")) in styled:
             nid, il = styled[style.get(q("val"))]
-            label = numbering.label(nid, il)
-        if label:
-            report["auto_numbered"] += 1
-        if not text and not label:
-            return None
-        return f"{label} {text}".strip() if label else text
+            return numbering.label(nid, il)
+        return ""
 
     lines: list[str] = []
+
+    def read(paragraphs) -> None:
+        """One container's paragraphs in order. A paragraph whose mark is removed joins the next one, which keeps
+        its own numbering; the removed one takes no number (review of #29)."""
+        pending = ""
+        for p in paragraphs:
+            for name in ("ins", "del", "moveFrom", "moveTo"):
+                for _ in p.iter(q(name)):
+                    report["insertions" if name == "ins" else "deletions" if name == "del" else "moves"] += 1
+            report["comments"] += sum(1 for _ in p.iter(q("commentReference")))
+            report["footnotes"] += sum(1 for _ in p.iter(q("footnoteReference")))
+            report["endnotes"] += sum(1 for _ in p.iter(q("endnoteReference")))
+            parts: list[str] = []
+            walk(p, parts)
+            text = pending + "".join(parts)
+            if mark_removed(p):
+                report["joined_paragraphs"] += 1
+                pending = text
+                continue
+            pending = ""
+            text = re.sub(r"[\s\u00a0\u2007\u202f]+", " ", text).strip()
+            label = label_of(p)
+            if label:
+                report["auto_numbered"] += 1
+            if text or label:
+                lines.append(f"{label} {text}".strip() if label else text)
+        if pending.strip():
+            lines.append(re.sub(r"[\s\u00a0\u2007\u202f]+", " ", pending).strip())
+
+    run_of: list = []
     for child in body:
         name = etree.QName(child).localname
         if name == "p":
-            line = paragraph(child)
-            if line is not None:
-                lines.append(line)
-        elif name == "tbl":
+            run_of.append(child)
+            continue
+        read(run_of)
+        run_of = []
+        if name == "tbl":
             report["tables"] += 1
-            for p in child.iter(q("p")):
-                line = paragraph(p)
-                if line is not None:
-                    lines.append(line)
+            for cell in child.iter(q("tc")):
+                read([p for p in cell if isinstance(p.tag, str) and etree.QName(p).localname == "p"])
         elif name == "sdt":                                     # a content control wrapping paragraphs
-            for p in child.iter(q("p")):
-                line = paragraph(p)
-                if line is not None:
-                    lines.append(line)
+            read(list(child.iter(q("p"))))
+    read(run_of)
     return DocxText("\n".join(lines) + "\n", changes, report)

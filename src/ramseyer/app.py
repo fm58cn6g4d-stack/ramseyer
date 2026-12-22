@@ -149,7 +149,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                 a = analyze(name, data, changes)
             except ValueError as e:
                 return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
-            rid = a.input_hash[:16]
+            # The same draft read with tracked changes accepted and rejected gets two reports (review of #29).
+            rid = a.input_hash[:15] + ("r" if changes == "reject" else "a")
             write_report(a, root / rid)
             body = {"id": rid, "counts": a.counts, "instructions": a.instructions, "release_point": a.release_point,
                     "input_hash": a.input_hash, "generated": a.generated, "draft": a.draft}

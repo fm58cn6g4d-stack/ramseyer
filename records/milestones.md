@@ -1314,15 +1314,31 @@ stays open and is run when drafts arrive.
   over three levels with restarts, style numbering, smart and GPO quotes, tracked changes both ways, moves, comments
   and footnotes, soft breaks, a table in quoted text, non-breaking characters, and read-back of the built forms.
 
-**Gate (`scripts/m7_gate.py` -> `var/m7_gate.md`): PASS.**
-- 13 public bills: 11 reported House bills from the M8 samples and 2 introduced House bills, with 1,502 instructions.
-  H.R. 3838 alone has 1,171.
-- Each bill is written as six Word files: four built here, plus the Word-numbering and hazards forms re-saved by
-  LibreOffice. LibreOffice is an independent writer, so the reader also meets XML it did not shape: other run splits,
-  LibreOffice's own numbering definitions, tracked changes and comments.
-- Every file gives exactly the instructions of the bill's own text, field by field (location, op, target, quotes,
-  unit, redesignations, occurrence).
-- Rejecting tracked changes brings the deleted words back in every bill.
+**Gate (`scripts/m7_gate.py` -> `var/m7_gate.md`): PASS** (after the review of #29 made it harder).
+- **15 public bills with 2,178 instructions:** 13 reported House bills and 2 introduced ones; H.R. 3838 alone has 1,171.
+  Every bill carries instructions; two with none were replaced.
+- **Each bill as six Word files:** four built here, plus the Word-numbering and hazards forms re-saved by LibreOffice,
+  an independent writer.
+- **Every file gives exactly the instructions of the bill's own text,** field by field: location, op, target, quotes,
+  unit, redesignations, occurrence.
+- **Word numbering is counted, not dictated:** 7,884 numbered paragraphs in 1,228 lists.
+  - Each section starts a list, and a list restarts only where Word's counting cannot print the bill's label.
+  - LibreOffice writes restarts its own way (the override on the first item, a plain continuation after it); both
+    forms read the same.
+- **Rejecting tracked changes gives the whole text before the changes,** compared line by line (deleted words back,
+  inserted words gone, deleted paragraph breaks kept), on the LibreOffice re-saves too.
+
+**Review of #29: six reader defects fixed, each with a regression test:**
+1. Text inserted and then deleted no longer leaks back in when changes are rejected.
+2. A deleted numbered paragraph takes no number.
+3. Lists sharing a definition keep one count, with a restart taking effect at its first item.
+4. A deleted paragraph mark joins the two paragraphs.
+5. Text boxes and hidden text are not read.
+6. The accepted and rejected readings of one draft get separate app reports, and the print's title says which it
+   shows.
+
+The stronger gate also found that Word's non-breaking-hyphen mark was read as a plain hyphen. It is now read as the
+non-breaking hyphen character itself, which the parser already treats as a hyphen.
 
 **What this does not show:**
 - The hazards are ones ramseyer's own builder puts in. Real drafts will hold forms not tried here: list styles Word

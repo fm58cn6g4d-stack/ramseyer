@@ -17,12 +17,13 @@ from ramseyer import config
 from ramseyer.data.http import Fetcher
 from ramseyer.parse import parse_text
 from ramseyer.parse.docx import read_docx
-from ramseyer.parse.docx_build import build_docx
+from ramseyer.parse.docx_build import build_docx, build_docx_rejected
 
 # Reported House bills from the M8 committee-report samples, plus introduced bills of other shapes; fixed so that the
 # gate is reproducible.
 BILLS = ["119hr1048rh", "119hr7688rh", "119hr976rh", "119hr2853rh", "119hr3482rh", "119hr7128rh", "119hr1156rh",
-         "119hr1642rh", "119hr1823rh", "119hr4ih", "119hr22ih", "119hr3838rh", "119hr6498rh"]
+         "119hr1642rh", "119hr22ih", "119hr3838rh", "119hr6498rh", "119hr2483rh", "119hr3633rh", "119hr27ih",
+         "119hr4275rh"]   # every one carries instructions (review of #29: two bills with none were replaced)
 VARIANTS = ["plain", "tabbed", "auto", "hazards"]
 # The same files re-saved by an independent writer (LibreOffice), so the reader meets XML it did not shape itself:
 # runs split differently, its own numbering definitions, tracked changes and comments as LibreOffice writes them.
@@ -60,6 +61,7 @@ def main() -> int:
     cfg = config.load()
     f = Fetcher(cfg)
     rows, fails = [], 0
+    auto = {"numbered": 0, "lists": 0}
     for bill in BILLS:
         url = f"https://www.govinfo.gov/content/pkg/BILLS-{bill}/xml/BILLS-{bill}.xml"
         r = f.get(url)
@@ -81,7 +83,13 @@ def main() -> int:
                 fails += 1
                 first = next((k for k, (a, b) in enumerate(zip(ref, sig)) if a != b), min(len(ref), len(sig)))
                 print(f"{bill} {v}: differs at instruction {first} ({len(ref)} vs {len(sig)})", file=sys.stderr)
-            extra = f" ({got.report['auto_numbered']} numbered)" if v == "auto" else \
+            if v == "auto":
+                import io
+                import zipfile
+                lists = zipfile.ZipFile(io.BytesIO(build_docx(text, v))).read("word/numbering.xml").count(b"<w:num ")
+                auto["numbered"] += got.report["auto_numbered"]
+                auto["lists"] += lists
+            extra = f" ({got.report['auto_numbered']} numbered, {lists} lists)" if v == "auto" else \
                 f" ({got.report['insertions']}+{got.report['deletions']} changes)" if v == "hazards" else ""
             cells.append(("same" if same else "**differs**") + extra)
         for v in RESAVED:
@@ -97,8 +105,13 @@ def main() -> int:
                 first = next((k for k, (a, b) in enumerate(zip(ref, sig)) if a != b), min(len(ref), len(sig)))
                 print(f"{bill} resaved {v}: differs at instruction {first} ({len(ref)} vs {len(sig)})", file=sys.stderr)
             cells.append("same" if same else "**differs**")
-        # With changes rejected, the tracked deletion ("OBSOLETEWORD") must come back into the text.
-        reject_ok = "OBSOLETEWORD" in read_docx(build_docx(text, "hazards"), "reject").text
+        # With changes rejected, the whole text must read as it was before the changes (review of #29): deleted words
+        # back, inserted words gone, deleted paragraph breaks still there. Checked on the LibreOffice re-save too.
+        data, before = build_docx_rejected(text, "hazards")
+        reject_ok = read_docx(data, "reject").text == before
+        resaved = resave(data)
+        if resaved is not None:
+            reject_ok = reject_ok and read_docx(resaved, "reject").text == before
         if not reject_ok:
             fails += 1
         rows.append(f"| {bill} | {len(ref)} | " + " | ".join(cells) + f" | {'yes' if reject_ok else '**no**'} |")
@@ -106,7 +119,10 @@ def main() -> int:
              f"Bills: {len(BILLS)}. Each variant must give exactly the instructions of the bill's own text.", "",
              "| Bill | Instructions | Plain | Typed numbering + tab | Word numbering | Hazards (changes accepted) | "
              "Word numbering, re-saved by LibreOffice | Hazards, re-saved by LibreOffice | "
-             "Rejecting changes restores deleted text |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"] + rows + [
+             "Rejecting changes gives the text before them |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"] + rows + [
+             "", f"Word numbering: {auto['numbered']:,} numbered paragraphs in {auto['lists']:,} lists. Each section starts a "
+             "list; a list restarts only where Word's counting cannot print the bill's label (a skipped or repeated "
+             "number), so the rest are counted by Word's own rules.",
              "", f"Result: {'PASS' if fails == 0 else f'FAIL ({fails} failures)'}"]
     (cfg.var / "m7_gate.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

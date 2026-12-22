@@ -34,6 +34,11 @@ def test_the_app_analyzes_a_draft_and_serves_its_report(tmp_path, monkeypatch):
         body = json.loads(urllib.request.urlopen(req).read())
         assert body["counts"] == {"CLEAN": 1}
         assert urllib.request.urlopen(f"{base}/report/{body['id']}/comparative.html").read() == b"<p>print</p>"
+        # The same draft with tracked changes rejected is a separate report, not written over (review of #29).
+        req = urllib.request.Request(base + "/analyze?name=d.txt&changes=reject", data=b"x", method="POST",
+                                     headers={"X-Token": token, "Origin": base})
+        rejected = json.loads(urllib.request.urlopen(req).read())
+        assert rejected["id"] != body["id"] and (rejected["id"][-1], body["id"][-1]) == ("r", "a")
         try:
             urllib.request.urlopen(f"{base}/report/{body['id']}/run.json")
             raise AssertionError("served a file outside the print")
