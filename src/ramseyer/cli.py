@@ -21,15 +21,28 @@ def main() -> None:
 
 
 @app.command()
-def sync(force: bool = typer.Option(False, help="Rebuild the release point even if already indexed.")) -> None:
-    """Fetch the current OLRC release point and index every title."""
+def sync(force: bool = typer.Option(False, help="Rebuild the release point even if already indexed."),
+         release: str = typer.Option(None, help="Release point to index (default: the pin in ramseyer.toml; "
+                                               "'current' for OLRC's newest).")) -> None:
+    """Fetch an OLRC release point and index every title: the pinned one by default, from OLRC's archive of prior
+    release points when it is no longer current."""
     cfg = config.load()
     f = Fetcher(cfg)
     page_url = urljoin(cfg.olrc_base, "download.html")
     rp = olrc.parse_release_point(f.get(page_url, refresh=True).text(), page_url)
+    want = rp.label if release == "current" else (release or cfg.release_pin)
+    if rp.label != want:
+        prior_url = urljoin(cfg.olrc_base, "priorreleasepoints.html")
+        page = olrc.prior_page(f.get(prior_url, refresh=True).text(), prior_url, want)
+        if page is None:
+            raise typer.Exit(f"release point {want} is neither current ({rp.label}) nor listed among OLRC's prior "
+                             "release points")
+        rp = olrc.parse_release_point(f.get(page).text(), page)
+        if rp.label != want:
+            raise typer.Exit(f"OLRC's page for {want} describes {rp.label}; nothing indexed")
+        typer.echo(f"note: OLRC is now past {want}; indexing it from the prior release points")
     if rp.label != cfg.release_pin:
-        typer.echo(f"note: OLRC is at {rp.label}; ramseyer.toml pins {cfg.release_pin}. "
-                   f"Indexing {rp.label}; update the pin to use it.")
+        typer.echo(f"note: ramseyer.toml pins {cfg.release_pin}; indexing {rp.label}. Update the pin to use it.")
     typer.echo(f"release point {rp.label} ({rp.date}); downloading {rp.xml_all}")
     zip_resp = f.get(rp.xml_all)
     if zip_resp.status != 200:
