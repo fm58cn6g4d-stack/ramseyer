@@ -172,6 +172,9 @@ def read_docx(data: bytes, changes: str = "accept") -> DocxText:
                 continue
             if c.tag == f"{{{MC}}}Fallback":                    # the old-Word copy of a drawing's content
                 continue
+            if tag == "subDoc":                                 # a linked subdocument inside a paragraph: not read
+                report["skipped_blocks"] += 1
+                continue
             if tag == "r" and hidden(c):
                 report["hidden"] += 1
                 continue
@@ -258,7 +261,7 @@ def read_docx(data: bytes, changes: str = "accept") -> DocxText:
                 if name == "tbl":
                     report["tables"] += 1
                 container(child)
-            elif name in ("altChunk", "subDoc"):
+            elif name == "altChunk":
                 # Content imported from another file (an embedded document): not read, but counted so the reader
                 # never drops text silently (review of #29).
                 report["skipped_blocks"] += 1
