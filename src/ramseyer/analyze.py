@@ -28,11 +28,26 @@ class Analysis:
     instructions: list[dict]        # one row per instruction: id, status, target, source, detail
     run: object = None              # the dry-run itself (BillRun), for callers that read the print's marks
     act: object = None              # instructions on Act text outside the Code, run on HOLC's compilations (ActBill)
+    draft: dict | None = None       # how a Word draft was read: tracked changes accepted or rejected, and counts (M7)
 
 
-def draft_text(name: str, data: bytes) -> str:
-    """A draft's text: published bill XML (.xml) is rendered to text; .txt and .md are read as they are. Word
-    drafts come with M7."""
+def draft_text(name: str, data: bytes, changes: str = "accept") -> str:
+    return read_draft(name, data, changes)[0]
+
+
+def read_draft(name: str, data: bytes, changes: str = "accept") -> tuple[str, dict | None]:
+    """A draft's text, and for a Word draft how it was read: published bill XML (.xml) is rendered to text; Word
+    (.docx) is read with tracked changes accepted (the default) or rejected, and their counts reported (M7); .txt and
+    .md are read as they are."""
+    if name.lower().endswith(".docx"):
+        from ramseyer.parse.docx import read_docx
+        try:
+            d = read_docx(data, changes)
+        except (KeyError, ValueError, OSError) as e:
+            raise ValueError(f"could not read the Word file: {e}") from e
+        except Exception as e:                       # zipfile.BadZipFile, lxml errors: a damaged or non-Word file
+            raise ValueError(f"could not read the Word file ({type(e).__name__})") from e
+        return d.text, {"tracked_changes": d.changes, **d.report}
     if name.lower().endswith(".xml"):
         import tempfile
 
@@ -40,10 +55,10 @@ def draft_text(name: str, data: bytes) -> str:
         with tempfile.NamedTemporaryFile(suffix=".xml") as fh:
             fh.write(data)
             fh.flush()
-            return render(Path(fh.name))
+            return render(Path(fh.name)), None
     if name.lower().endswith((".txt", ".md")):
-        return data.decode("utf-8", errors="replace")
-    raise ValueError("ramseyer reads .txt, .md and bill .xml drafts for now; Word drafts come with M7")
+        return data.decode("utf-8", errors="replace"), None
+    raise ValueError("ramseyer reads Word (.docx), .txt, .md and bill .xml drafts (save an older .doc as .docx)")
 
 
 _resolver = None
@@ -65,12 +80,12 @@ def resolver():
     return _resolver
 
 
-def analyze(name: str, data: bytes) -> Analysis:
+def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
     from importlib.metadata import PackageNotFoundError, version
 
     from ramseyer.dryrun.predict import run_bill
     from ramseyer.parse import parse_text
-    text = draft_text(name, data)
+    text, draft = read_draft(name, data, changes)
     r = resolver()
     instructions = parse_text(text).instructions
     run = run_bill(instructions, r, r.ix)
@@ -78,7 +93,9 @@ def analyze(name: str, data: bytes) -> Analysis:
         ver = version("ramseyer")
     except PackageNotFoundError:
         ver = "dev"
-    meta = dict(title=Path(name).name, release_point=r.ix.release_point, input_hash=hashlib.sha256(data).hexdigest(),
+    # A Word draft's print says which reading it shows: tracked changes accepted or rejected (review of #29).
+    shown = Path(name).name + (f" (tracked changes {draft['tracked_changes']}ed)" if draft else "")
+    meta = dict(title=shown, release_point=r.ix.release_point, input_hash=hashlib.sha256(data).hexdigest(),
                 generated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), version=ver)
     status = {}
     for tr in run.traces:
@@ -97,7 +114,7 @@ def analyze(name: str, data: bytes) -> Analysis:
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     extra = dict(act=act, unplaced=unplaced)
-    return Analysis(counts=counts, instructions=rows, run=run, act=act,
+    return Analysis(counts=counts, instructions=rows, run=run, act=act, draft=draft,
                     committee_html=print_html.report(run, style="committee", **meta, **extra),
                     working_html=print_html.report(run, style="working", **meta, **extra),
                     docx=print_word.document(run, style="committee", **meta, **extra), **meta)
@@ -188,5 +205,5 @@ def write_report(a: Analysis, out: Path) -> list[Path]:
     (out / "instructions.json").write_text(json.dumps(a.instructions, indent=1, ensure_ascii=False))
     (out / "run.json").write_text(json.dumps({"title": a.title, "release_point": a.release_point,
                                               "input_hash": a.input_hash, "generated": a.generated,
-                                              "counts": a.counts}, indent=1))
+                                              "counts": a.counts, "draft": a.draft}, indent=1))
     return sorted(out.iterdir())
