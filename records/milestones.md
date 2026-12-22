@@ -1288,3 +1288,25 @@ Only a note the Code index confirms (the resolver found it, with a note id) is p
 (M6e step 3, Act text in notes, stays open).
 
 M8 gate: PASS (927 sections round-trip, 0 mismatches, 0 missing markers, renders OK, golden unchanged).
+
+## Rebuilding var/ after a reset (2026-12-22, branch claude/sync-pinned)
+
+The working space was reset during a seven-week pause, and everything under var/ was lost. Rebuilding it found two
+problems, both fixed here.
+
+1. **`ramseyer sync` failed.**
+   - OLRC's current release point is headed "Public Law 119-162, except for Public Law 119-155", while its links read
+     "119-162not155".
+   - Sync also only ever indexed the current release point, though every output is pinned to 119-134.
+   - Now "except for" headings read as OLRC's not-labels.
+   - Sync indexes the pinned release point by default, from OLRC's prior release points when it is no longer current;
+     `--release current` gives the newest.
+2. **`scripts/build_corpus.py` re-selected the tuning laws.** OLRC's prior-release list has moved on, so it picked 11
+   other laws and overwrote `tests/oracle/corpus.json`. That was caught and restored. It now rebuilds the oracle index
+   from the existing manifest and reselects only with `--reselect`.
+
+**Checked after the rebuild:**
+- The 119-134 index passes the XHTML cross-check (52,845 equal; 0 missing).
+- The M8 gate on the rebuilt tuning set (20 laws) passes: 927 sections round-trip with 0 mismatches, 0 missing markers,
+  renders OK, golden renders unchanged.
+- So the rebuilt index and oracle give the same results as before the reset.

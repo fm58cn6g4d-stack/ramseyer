@@ -1,6 +1,10 @@
 """Build the M3 oracle corpus manifest (tests/oracle/corpus.json) and the oracle index (var/oracle/).
 
 Selection is deterministic and recorded in the manifest. Run:  .venv/bin/python scripts/build_corpus.py
+
+When the manifest exists, the oracle index is rebuilt from it and nothing is reselected: OLRC's list of prior release
+points moves on, so a fresh selection would pick other laws and silently change every baseline. `--reselect` makes a
+new selection (and a new manifest) on purpose.
 """
 from __future__ import annotations
 
@@ -15,7 +19,7 @@ from ramseyer.data import congress
 from ramseyer.data.http import Fetcher
 from ramseyer.oracle import store
 from ramseyer.oracle.candidates import discover, num
-from ramseyer.oracle.corpus import Corpus, CorpusLaw, ReleasePointRef, sha256, title_sort_key
+from ramseyer.oracle.corpus import MANIFEST, Corpus, CorpusLaw, ReleasePointRef, sha256, title_sort_key
 
 SIZE = 20
 SELECTION = (
@@ -34,6 +38,15 @@ SELECTION = (
 
 
 def main() -> int:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reselect", action="store_true", help="select laws afresh and overwrite the manifest")
+    if MANIFEST.exists() and not ap.parse_args().reselect:
+        corpus = Corpus.load(MANIFEST)
+        print(f"manifest {MANIFEST.name}: {len(corpus.laws)} laws, {len(corpus.release_points)} release points "
+              "(rebuilding the oracle index from it; --reselect to select afresh)")
+        store.build(corpus)
+        return 0
     cfg = config.load()
     f = Fetcher(cfg)
     d = discover(f, cfg.olrc_base)
