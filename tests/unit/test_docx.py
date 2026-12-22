@@ -210,3 +210,9 @@ def test_embedded_documents_are_counted_not_dropped_silently():
     out = read_docx(doc(p(r("Before.")) + '<w:altChunk r:id="rId9" xmlns:r="http://schemas.openxmlformats.org/'
                         'officeDocument/2006/relationships"/>' + p(r("After."))))
     assert out.text.splitlines() == ["Before.", "After."] and out.report["skipped_blocks"] == 1
+
+
+def test_a_linked_subdocument_inside_a_paragraph_is_counted():
+    out = read_docx(doc(p(r("Master text. "), '<w:subDoc r:id="rId3" xmlns:r="http://schemas.openxmlformats.org/'
+                          'officeDocument/2006/relationships"/>')))
+    assert out.text.strip() == "Master text." and out.report["skipped_blocks"] == 1
