@@ -1377,3 +1377,52 @@ problems, both fixed here.
 - The M8 gate on the rebuilt tuning set (20 laws) passes: 927 sections round-trip with 0 mismatches, 0 missing markers,
   renders OK, golden renders unchanged.
 - So the rebuilt index and oracle give the same results as before the reset.
+
+## M9: Ripple graph (2026-12-23, branch claude/m9-ripple)
+
+**Gate as planned:** "Interactive HTML for 50 amended sections loads in seconds; edges match the refs table."
+Result: PASS.
+
+**Built:**
+- **`ripple.py`, `build`:** the graph of the amended sections, from the pinned index only.
+  - Formal references out of and into each amended section (refs, operative text only; notes, credits and tables of
+    contents only on request).
+  - Definition use, labelled "Possible (text match, not a formal reference)" everywhere. This covers terms defined in
+    an amended section and found, by phrase search, in sections within the definition's scope, and terms defined
+    elsewhere whose scope holds the amended section and which appear in its text.
+  - Warnings where the bill's redesignation moves a unit that another section cites.
+  - Optional second hop. In-degree, cross-title links, and how many amended sections each neighbor connects to.
+  - A reference inside the section it points to is counted, not drawn. An amended identifier the index does not hold
+    is listed with why.
+  - The 300-node drawing cap hides nothing from the data: hidden sections are listed on the page.
+- **`ripple_html.py`, `render`:** one self-contained page.
+  - Node color by title and size by in-degree; amended sections drawn as squares.
+  - Clicking a node shows its text, the words around each reference to or from it, and a link to uscode.house.gov.
+  - Filters for links, reach (1 or 2 hops) and titles; CSV export of the visible links; show-more; the release point
+    and generation time.
+- **Wired in:** `ramseyer analyze` writes `ripple.html` (two hops, one shown) into the report folder, and the app has
+  a "Ripple graph" tab.
+
+**Choice, against the plan's wording:** the plan says Cytoscape.js "from cdnjs". The page embeds cdnjs's own
+cytoscape 3.30.2 file (MIT), checked against its SHA-256 before use, instead of loading it from the web. So the graph
+opens offline and on networks that block CDNs, and opening a report contacts no outside site.
+
+**Gate (`scripts/m9_gate.py` -> `var/m9_gate.md`):**
+
+| Check | Result |
+| --- | --- |
+| 50 amended sections (the first 50 Code sections the tuning corpus's laws amend): formal edges equal an independent SQL reading of the refs table, both directions, with reference counts | PASS: 138 = 138 |
+| 42 U.S.C. 1395x is cited by its expected neighbors (1395y, 1395l, 1395m) | PASS: cited by 102 sections, 102 by SQL |
+| The page for the 50 sections lays out in headless Chromium in under 5 s | PASS: about 0.2 s |
+| Stress set, the 50 most-cited sections in the Code: edges equal the refs table | PASS: 6,258 = 6,258; 4,514 neighbors, 4,264 above the cap, listed |
+| The stress page lays out in under 5 s | PASS: about 2.3 s, 300 nodes drawn |
+
+**Bugs found while testing, fixed:**
+- References within one section were counted twice.
+- The quoted citing text cut a first sentence's first letter. It now quotes a window of words around the reference,
+  since "U.S.C." made sentence splitting unreliable.
+
+**Not covered:**
+- Definition edges are a phrase match. The edge says "Possible" because a match is not proof of use. Terms are
+  listed for at most 40 sections each, and a note counts the rest.
+- CFR and Statutes at Large links are v2, as planned.

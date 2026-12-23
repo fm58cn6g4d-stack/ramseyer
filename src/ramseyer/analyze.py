@@ -29,6 +29,7 @@ class Analysis:
     run: object = None              # the dry-run itself (BillRun), for callers that read the print's marks
     act: object = None              # instructions on Act text outside the Code, run on HOLC's compilations (ActBill)
     draft: dict | None = None       # how a Word draft was read: tracked changes accepted or rejected, and counts (M7)
+    ripple_html: str = ""           # the ripple graph of the Code sections the draft changes (M9)
 
 
 def draft_text(name: str, data: bytes, changes: str = "accept") -> str:
@@ -114,7 +115,8 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     extra = dict(act=act, unplaced=unplaced)
-    return Analysis(counts=counts, instructions=rows, run=run, act=act, draft=draft,
+    ripple = ripple_page(run, r.ix, meta)
+    return Analysis(counts=counts, instructions=rows, run=run, act=act, draft=draft, ripple_html=ripple,
                     committee_html=print_html.report(run, style="committee", **meta, **extra),
                     working_html=print_html.report(run, style="working", **meta, **extra),
                     docx=print_word.document(run, style="committee", **meta, **extra), **meta)
@@ -175,6 +177,29 @@ def place(rows: list[dict], run, act) -> list[tuple[str, str, str]]:
     return unplaced
 
 
+def ripple_page(run, ix, meta: dict) -> str:
+    """The ripple graph (M9) of the Code sections the dry-run changed, with its redesignations."""
+    from lxml import etree
+
+    from ramseyer import ripple
+    from ramseyer.ripple_html import render
+
+    def changed(w) -> bool:
+        return w.removed or w.original is None or w.el is None or etree.tostring(w.el) != etree.tostring(w.original)
+    amended = [ident for ident, w in run.working.items() if ident.startswith("/us/usc/") and changed(w)]
+    moves = []
+    for tr in run.traces:
+        ins = tr.instruction
+        if ins.op == "REDESIGNATE" and tr.section and tr.result is not None and \
+                tr.result.status in ("CLEAN", "WARN") and ins.redesignate:
+            base = "".join(p for p in ins.target.path if p.startswith("("))
+            moves += [(tr.section, base + old, base + new) for old, new in ins.redesignate]
+    if not amended:
+        return ""
+    g = ripple.build(ix, amended, hops=2, redesignations=moves, generated=meta["generated"])
+    return render(g, title=f"Ripple graph: {meta['title']}")
+
+
 def act_side(instructions, status: dict, r):
     """The instructions the Code side could not execute that name an Act, run on HOLC's compiled text of that Act
     (M8a), or None when the compilations are not loaded (var/comps/comps.sqlite)."""
@@ -199,6 +224,8 @@ def write_report(a: Analysis, out: Path) -> list[Path]:
     """The report folder (docs/11-packaging.md): comparative prints, Word file, instruction list and run record."""
     out.mkdir(parents=True, exist_ok=True)
     files = {"comparative.html": a.committee_html, "comparative-working.html": a.working_html}
+    if a.ripple_html:
+        files["ripple.html"] = a.ripple_html
     for name, body in files.items():
         (out / name).write_text(body, encoding="utf-8")
     (out / "comparative.docx").write_bytes(a.docx)
