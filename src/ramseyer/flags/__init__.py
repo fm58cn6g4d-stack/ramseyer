@@ -54,8 +54,8 @@ AFTER = [  # (kind, pattern matched right after an amount or "such sums"); the o
     ("period", re.compile(rf"^\s*for\s+the\s+period\s+of\s+fiscal\s+years\s+{FY}\s+through\s+{FY}", re.I)),
     # One year only when nothing extends it: "for fiscal year 2026 and ...", "... through ..." are other forms, and an
     # unread one is UNRESOLVED, not a single year.
-    ("single_year", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY}\b(?!\s*,?\s*(?:and|through|to|or)\s+(?![$“\"‘(])|"
-                               r"\s*[-–]\s*\d)", re.I)),
+    ("single_year", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY}\b(?!\s*,?\s*(?:and|or)\s+(?![$“\"‘(]|such\s+sums)|"
+                               r"\s*,?\s*(?:through|to)\s+(?:fiscal\s+years?\s+)?\d|\s*[-–]\s*\d)", re.I)),
 ]
 BEFORE = re.compile(rf"for\s+fiscal\s+year\s+{FY},?\s*$", re.I)
 PROGRAM = re.compile(r"\bto\s+carry\s+out\s+(.+?)(?=,|—|\s+\$|\s+such\s+sums|\s+for\s+(?:each|fiscal|the\s+period)|;|"
@@ -180,6 +180,7 @@ def parse_authorization(sentence: str) -> list[dict]:
     if not spans:
         return [{"kind": "unresolved", "amount": None, "fy_start": None, "fy_end": None, "program": program,
                  "reason": "an authorization with no dollar amount and no \"such sums\" the patterns read"}]
+    used_tail = False                # whether the previous amount took the year phrase that follows it
     for k, (a, b, amount) in enumerate(spans):
         nxt = spans[k + 1][0] if k + 1 < len(spans) else len(sentence)
         tail, head = sentence[b:nxt], sentence[(spans[k - 1][1] if k else 0):a]
@@ -190,13 +191,27 @@ def parse_authorization(sentence: str) -> list[dict]:
             continue
         # The amount-first form: "$2,000,000 is authorized to be appropriated for fiscal year 2028".
         tail = re.sub(r"^\s*,?\s*(?:is|are)\s+(?:hereby\s+)?authorized\s+to\s+be\s+appropriated", "", tail, flags=re.I)
+        # The same, running on past the next amount, so a lookahead sees what follows ("…2027, and such sums …").
+        ahead = tail + sentence[nxt:]
         row = None
+        took = used_tail
+        used_tail = False
         for kind, pat in AFTER:
-            m = pat.match(tail)
-            if m:
+            m = pat.match(ahead)
+            if m and m.end() <= len(tail):
                 row = _years(kind, m)
+                used_tail = True
                 break
-        if row is None:
+        if row is None and re.match(r"\s*,?\s*for\s+(?:each\s+of\s+)?(?:the\s+)?fiscal\s+years?\b", tail, re.I):
+            # The amount names its own years in a form not read: never borrow another amount's year.
+            rows.append({"kind": "unresolved", "amount": amount, "fy_start": None, "fy_end": None,
+                         "program": program, "reason": "the fiscal years for this amount are not in a form the "
+                         "patterns read: " + " ".join((sentence[a:nxt]).split())[:120]})
+            used_tail = True
+            continue
+        # The year-first form ("for fiscal year 2027, $7,000,000"), only when that year phrase is not the previous
+        # amount's own ("$5,000,000 for fiscal year 2026, $6,000,000 ...").
+        if row is None and not took:
             m = BEFORE.search(head)
             if m:
                 row = {"kind": "single_year", "fy_start": int(m.group(1)), "fy_end": int(m.group(1))}
@@ -207,6 +222,7 @@ def parse_authorization(sentence: str) -> list[dict]:
             own = next(((kind, m) for kind, pat in AFTER if (m := pat.match(rest))), None)
             if own:
                 row = {**_years(*own), "program": item.group(1).strip()}
+                used_tail = True
             elif shared:
                 row = {"kind": "each_year", "fy_start": int(shared.group(1)), "fy_end": int(shared.group(2)),
                        "program": item.group(1).strip()}

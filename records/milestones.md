@@ -1495,6 +1495,10 @@ No such draft exists. Espen supplied H.R. 9036, the American High-Speed Rail Act
 - "Such sums as may be necessary", with no years, is its own kind (indefinite).
 - Sub-allocations ("Of the amounts authorized …") stay UNRESOLVED, with a reason saying they are not new money.
 - A malformed pattern in rules.yaml is reported as a "rule could not run" flag; it no longer stops the analysis.
+- Re-review: a later amount never takes an earlier amount's year. A year read before an amount ("for fiscal year
+  2027, $7,000,000") is used only when that phrase was not the previous amount's own. An amount whose own year phrase
+  cannot be read is UNRESOLVED. ", to remain available …", "to carry out …" and ", and such sums …" after a year read
+  as that one year again.
 
 **Limits:**
 - An authorization renewed by swapping only its amount or years inside existing law (as in the Autism CARES Act of

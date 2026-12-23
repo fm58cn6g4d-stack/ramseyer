@@ -39,7 +39,19 @@ AUTHS = [
     ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 through 2030.",
      [("unresolved", 10_000_000, None, None)]),
     ("There are authorized to be appropriated such sums as may be necessary to carry out this section.",
-     [("indefinite", None, None, None)]),
+     [("indefinite", None, None, None)]),    # Re-review of PR #35: a later amount never takes the earlier amount's year.
+    ("There are authorized to be appropriated $5,000,000 for fiscal year 2026, $6,000,000 for fiscal year 2027, and "
+     "such sums as may be necessary for each fiscal year thereafter.",
+     [("single_year", 5_000_000, 2026, 2026), ("single_year", 6_000_000, 2027, 2027), ("unresolved", None, None, None)]),
+    ("There are authorized to be appropriated $5,000,000 for fiscal year 2026, $6,000,000 for fiscal year 2027 to "
+     "carry out subsection (b).", [("single_year", 5_000_000, 2026, 2026), ("single_year", 6_000_000, 2027, 2027)]),
+    ("There is authorized to be appropriated $1,000,000 for fiscal year 2026, to remain available until expended.",
+     [("single_year", 1_000_000, 2026, 2026)]),
+    ("There are authorized to be appropriated for fiscal year 2026, $5,000,000; and for fiscal year 2027, $6,000,000.",
+     [("single_year", 5_000_000, 2026, 2026), ("single_year", 6_000_000, 2027, 2027)]),
+    ("There are authorized to be appropriated $5,000,000 for fiscal year 2026, $6,000,000 for fiscal year 2027 and "
+     "each of the succeeding 4 fiscal years.", [("single_year", 5_000_000, 2026, 2026), ("unresolved", 6_000_000, None,
+                                                                                         None)]),
 ]
 
 
