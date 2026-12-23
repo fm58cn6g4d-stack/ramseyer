@@ -89,3 +89,16 @@ def test_an_unknown_section_is_reported_and_the_page_renders(tmp_path):
     page = render(g)
     assert "release point 1-1" in page and "Possible" in page and "cytoscape" in page.lower()
     assert "</script" not in page.split('id="ripple-data">')[1].split("</script>")[0]
+
+
+def test_page_data_cannot_open_a_comment_or_close_a_script(tmp_path):
+    g = ripple.build(make_index(tmp_path), ["/us/usc/t99/s1"])
+    g.notes.append("<!--<script>alert(1)</script>")
+    blob = render(g).split('id="ripple-data">')[1].split("</script>")[0]
+    assert "<" not in blob
+
+
+def test_a_redesignation_matches_paths_exactly_not_ignoring_case(tmp_path):
+    ix = make_index(tmp_path)
+    upper = ripple.build(ix, ["/us/usc/t99/s1"], redesignations=[("/us/usc/t99/s1", "(A)", "(C)")])
+    assert not [e for e in upper.edges if e.type == "redesignation"]
