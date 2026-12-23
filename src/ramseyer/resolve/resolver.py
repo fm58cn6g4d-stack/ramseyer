@@ -48,6 +48,45 @@ class Resolver:
         self.acts = ActCodeIndex(ix)
         self.positive = {r[0] for r in ix.db.execute("SELECT title FROM titles WHERE rp=? AND positive_law=1",
                                                      (ix.rp_id,))}
+        self._title_acts: dict[str, str | None] = {}
+
+    def title_act(self, act: str | None) -> tuple[str, str] | None:
+        """(title, evidence) when a named Act is a whole Code title, e.g. "the Internal Revenue Code of 1986" is title
+        26. Read from the index, never from memory. The Act's name less " of <year>" must be the title's heading, and
+        the title's own notes must name it as the title: the latest "<heading> of <year>" that the notes say "may be
+        cited as" or "redesignated", or a name the notes say was redesignated as that one. A name the notes only
+        mention (the 1939 Code, compared with this one) is not the title. Section N of the Act is section N of the
+        title."""
+        if not act:
+            return None
+        name = norm_name(act)
+        if name not in self._title_acts:
+            self._title_acts[name] = None
+            m = re.fullmatch(r"(.+?) of (1[89]\d\d|20\d\d)", name)
+            if m:
+                for title, node_id in self.ix.db.execute("SELECT title, node_id FROM titles WHERE rp=?",
+                                                         (self.ix.rp_id,)):
+                    head = self.ix.db.execute("SELECT heading FROM nodes WHERE id=?", (node_id,)).fetchone()
+                    if not head or norm_name(head[0] or "") != m.group(1):
+                        continue
+                    if m.group(2) in self._title_years(node_id, m.group(1)):
+                        self._title_acts[name] = title
+                        break
+        title = self._title_acts[name]
+        return (title, f"'{act}' is title {title} of the Code: its heading, and the title's notes give it as the "
+                       f"title's name") if title else None
+
+    def _title_years(self, node_id: str, head: str) -> set[str]:
+        """Years Y for which the title's notes give "<head> of Y" as this title's name (see title_act)."""
+        text = " ".join(norm_name(t or "") for (t,) in self.ix.db.execute(
+            "SELECT text FROM notes WHERE section_id=?", (node_id,)))
+        h = re.escape(head)
+        named = re.findall(rf"(?:may be cited as|redesignated(?: as)?) (?:the )?[\"'“‘]?{h} of (\d{{4}})", text)
+        if not named:
+            return set()
+        current = max(named)
+        earlier = re.findall(rf"{h} of (\d{{4}}),? \(?redesignated(?: as)? (?:the )?[\"'“‘]?{h} of {current}", text)
+        return {current, *earlier}
 
     # ---- helpers -------------------------------------------------------------------
     def _section_node(self, title: str, section: str):
@@ -104,6 +143,19 @@ class Resolver:
     def resolve(self, target: Target) -> Resolution:
         if target.kind == "usc":
             return self._usc(target)
+        if target.kind == "act" and target.section and not target.public_law and (ta := self.title_act(target.act)):
+            paren = parse_parenthetical(target.usc_parenthetical)
+            # A parenthetical naming a note ("26 U.S.C. 61 note") names a note, not the section (review of #38).
+            if paren.title and paren.section and \
+                    (paren.note or (paren.title, paren.section) != (ta[0], target.section)):
+                # The drafter's own parenthetical names another place: a reader must see both (review of #38).
+                return self._fail("UNKNOWN", f"{target.cite_raw} is {ta[0]} U.S.C. {target.section}, but the drafted "
+                                  f"parenthetical says {paren.title} U.S.C. {paren.section}{' note' if paren.note else ''}",
+                                  candidates=[f"{ta[0]} U.S.C. {target.section}",
+                                              f"{paren.title} U.S.C. {paren.section}{' note' if paren.note else ''}"], evidence=[ta[1]])
+            res = self._usc(target.model_copy(update={"kind": "usc", "title": ta[0]}))
+            res.evidence = [ta[1]] + list(res.evidence)
+            return res
         if target.kind in ("act", "pl"):
             return self._act(target)
         return self._fail("UNKNOWN", "the parser found no target for this instruction",

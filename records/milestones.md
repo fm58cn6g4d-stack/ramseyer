@@ -1605,6 +1605,38 @@ had been verified, so two cached readings that clash could both be applied. The 
 replays the reviewer's probe. Left as is (non-blocking): the "after"/"before" cue is not tied to where the
 quotations sit in the sentence; the dry run still catches a reading that puts the words in a place they do not fit.
 
+## M12 hardening: Acts that are whole Code titles (2026-12-23, branch claude/m12-title-acts)
+
+Found while picking the quickstart sample. P.L. 119-139 amends "section 7803(c)(2)(D)(i) of the Internal Revenue Code
+of 1986", and every instruction came out NOT_EXECUTED. The popular-name table maps that name to the Act of Aug. 16,
+1954, ch. 736, and the source credits for 26 U.S.C. 7803 name the 1998 law that added it, not the 1954 Act, so no
+Code section was found.
+
+- **Fix:** an Act named "<heading> of <year>" is that Code title when the name less the year is the title's heading
+  and the title's own notes give that name as the title's. Section N of the Act is then section N of the title. This
+  is read from the index, not from memory. At 119-134 the only title it fits is 26 ("INTERNAL REVENUE CODE").
+  - **What counts as the title's name** (review of #38): a mention is not enough, because title 26's notes compare
+    the 1954 Code "with provisions of the Internal Revenue Code of 1939". A "may be cited as" sentence is not enough
+    either: the same notes say the 1939 Code "may be cited as the 'Internal Revenue Code of 1939'". The rule takes
+    the latest "<heading> of <year>" that the notes say "may be cited as" or "redesignated", plus any name the notes
+    say was redesignated as that one. At 119-134 that gives 1986, and 1954, which was "redesignated the Internal
+    Revenue Code of 1986". The 1939 Code falls to the normal Act path (UNCODIFIED, with its reason).
+  - **A drafted parenthetical that disagrees** (review of #38): "Section 61(a) of the Internal Revenue Code of 1986
+    (26 U.S.C. 62)" is now UNKNOWN, with both readings as candidates, as on the source-credits path. A parenthetical
+    that names a note ("26 U.S.C. 61 note") counts as a disagreement too: it names the note, not the section. A
+    parenthetical that agrees resolves as before. (M6 re-measured: unchanged.)
+- **Tests:** `tests/unit/test_title_act.py` builds a synthetic title whose notes have the real index's shape: a
+  current name, a redesignated earlier name, an older different code that "may be cited as" its own name, and a
+  name that is only mentioned. Only the first two resolve. A disagreeing parenthetical is UNKNOWN, an agreeing one
+  resolves, and a section the title lacks is UNKNOWN, as for a Code cite.
+- **P.L. 119-139** (enrolled H.R. 997, at 119-134): 4 NOT_EXECUTED before. After: 2 CLEAN, 1 WARN and 1 CONFLICT.
+  The CONFLICT, "striking 'and' at the end of subclause (I)" within one compound instruction, is an engine ordering
+  issue, left for a later fix.
+- **M6 tuning gate:** matched 568 -> 571, mismatched 330 -> 335, missed 312 -> 304, and match rate 0.4694 -> 0.4719.
+  The substantive false-clean rate stays 0 of 373 CLEAN; the raw rate goes 0.1189 -> 0.118. `tests/oracle/m6_baseline.json`
+  is updated. It also gains the two zero-valued `clean_off_target_*` fields the gate already writes. Re-measured after
+  the review fixes: the same numbers, and the baseline is unchanged.
+
 ## M12: Packaging and review (2026-12-23, branch claude/m12)
 
 What is new (docs/11-packaging.md):
