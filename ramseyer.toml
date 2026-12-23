@@ -18,5 +18,20 @@ timeout_seconds = 60
 
 # Filled in at their milestones.
 [budgets]
+# M11 model fallback: per-bill caps. Reaching either marks the rest of the bill's residue NEEDS_HUMAN.
+model_tokens_per_bill = 400000
+model_dollars_per_bill = 3.00
+
 [models]
+# M11 (docs/10-model-fallback.md). Off unless turned on here or with `ramseyer analyze --model`; the first call in
+# a session asks before any draft text is sent. Residue only; every proposal is verified in code.
+enabled = false
+draft_model = "claude-sonnet-5-6"      # first and second attempt
+draft_effort = "medium"
+escalate_model = "claude-opus-5-6"     # third attempt, after two failed verifications
+escalate_effort = "high"
+cluster_size = 6                       # residue items of one shape per call
+[models.prices]                        # $ per million tokens (input, output), for the dollar cap
+"claude-sonnet-5-6" = [2.00, 10.00]
+"claude-opus-5-6" = [4.00, 20.00]
 [rules]

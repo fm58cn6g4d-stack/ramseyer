@@ -132,19 +132,42 @@ def statute(tool: str = typer.Argument(..., help="resolve_cite, get_section, cit
 @app.command()
 def analyze(draft: str = typer.Argument(..., help="Path to a Word (.docx), .txt or .md draft, or published bill XML (.xml)."),
             out: str = typer.Option("report", help="Report folder to write."),
-            changes: str = typer.Option("accept", help="Word tracked changes: accept (default) or reject.")) -> None:
+            changes: str = typer.Option("accept", help="Word tracked changes: accept (default) or reject."),
+            model: bool = typer.Option(None, "--model/--no-model",
+                                       help="Model fallback for instructions the code cannot read (M11). Default: "
+                                            "ramseyer.toml [models] enabled, which is off.")) -> None:
     """Analyze a draft and write its report folder: the comparative print (HTML and Word) and the instruction list.
-    Drafts stay local; nothing is sent anywhere."""
+    Drafts stay local unless the model fallback is on and you confirm sending the unreadable instructions."""
     from pathlib import Path
 
     from ramseyer.analyze import analyze as run, write_report
     path = Path(draft)
-    a = run(path.name, path.read_bytes(), changes)
+    a = run(path.name, path.read_bytes(), changes, model=model, confirm=lambda msg: typer.confirm(msg, default=False))
     if a.draft:
         typer.echo(_draft_line(a.draft))
     for f in write_report(a, Path(out)):
         typer.echo(f"  {f}")
     typer.echo(", ".join(f"{v} {k}" for k, v in sorted(a.counts.items())) + f" (release point {a.release_point})")
+    if a.fallback is not None and a.fallback.items:
+        m = a.fallback.metrics
+        typer.echo(f"model fallback: {m['residue']} residue item(s); " + (a.fallback.off_reason or
+                   f"{m['verified']} verified, {m['suggested']} suggested, {m['needs_human']} need a person; "
+                   f"{m['calls']} call(s), {m['tokens']} tokens, ${m['dollars']}"))
+
+
+residue = typer.Typer(no_args_is_help=True, help="The model fallback's residue log (M11).")
+app.add_typer(residue, name="residue")
+
+
+@residue.command("report")
+def residue_report(min_count: int = typer.Option(3, help="Items of one shape before it is a rule candidate."),
+                   min_verified: float = typer.Option(0.9, help="Share of its proposals verified.")) -> None:
+    """Residue shapes by frequency; writes grammar-rule fixture drafts to var/residue/candidates/."""
+    from ramseyer import fallback
+    from ramseyer.fallback.report import report
+    s = fallback.load_settings()
+    text, _ = report(s.log_path, config.VAR / "residue" / "candidates", min_count, min_verified)
+    typer.echo(text)
 
 
 def _draft_line(r: dict) -> str:

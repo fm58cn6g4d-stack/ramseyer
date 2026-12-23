@@ -31,6 +31,7 @@ class Analysis:
     draft: dict | None = None       # how a Word draft was read: tracked changes accepted or rejected, and counts (M7)
     ripple_html: str = ""           # the ripple graph of the Code sections the draft changes (M9)
     findings: object = None         # the authorization ledger and flags (M10), ramseyer.flags.Findings
+    fallback: object = None         # the model fallback's outcomes (M11), ramseyer.fallback.FallbackResult
 
 
 def draft_text(name: str, data: bytes, changes: str = "accept") -> str:
@@ -82,7 +83,11 @@ def resolver():
     return _resolver
 
 
-def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
+def analyze(name: str, data: bytes, changes: str = "accept", model: bool | None = None, confirm=None,
+            proposer=None) -> Analysis:
+    """`model`: None follows ramseyer.toml [models] enabled (off unless set); False never calls a model; True turns
+    the fallback on. A model is called only for residue and only after `confirm` (asked once per session) says
+    yes; drafts are unpublished."""
     from importlib.metadata import PackageNotFoundError, version
 
     from ramseyer.dryrun.predict import run_bill
@@ -92,6 +97,20 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
     parsed = parse_text(text)
     instructions = parsed.instructions
     run = run_bill(instructions, r, r.ix)
+    fb = None
+    if model is not False:
+        from ramseyer import fallback
+        settings = fallback.load_settings()
+        if model:
+            settings.enabled = True
+        if settings.enabled and proposer is None:
+            proposer = fallback.default_proposer()
+        fb = fallback.run_fallback(parsed, instructions, run, r, r.ix, settings, proposer, run_bill,
+                                   bill_hash=hashlib.sha256(data).hexdigest(), confirm=confirm)
+        if any(o.outcome == "VERIFIED" for o in fb.outcomes):
+            instructions = fb.instructions
+            run = run_bill(instructions, r, r.ix)
+            fallback.mark(run, fb)
     try:
         ver = version("ramseyer")
     except PackageNotFoundError:
@@ -109,6 +128,12 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
              "target": i.target.cite_raw, "source": i.source_text.strip()[:400],
              "detail": next((tr.result.detail for tr in run.traces if tr.instruction.id == i.id and tr.result), "")
              or i.reason or ""} for i in instructions]
+    if fb is not None:
+        notes = {o.item_id: o for o in fb.outcomes}
+        for row in rows:
+            o = notes.get(row["id"]) or notes.get(row["id"].split("~m")[0])
+            if o is not None:
+                row["model"] = {"outcome": o.outcome, "detail": o.detail, "model": o.model}
     act = act_side(instructions, status, r)
     if act is not None:
         act.notes.update(note_places(run, act))
@@ -124,7 +149,7 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
                             [by_id[row["id"]] for row in rows if row.get("placed") == "none" and row["id"] in by_id],
                             cite=_cite, amended=amended_sections(run))
     return Analysis(counts=counts, instructions=rows, run=run, act=act, draft=draft, ripple_html=ripple,
-                    findings=findings,
+                    findings=findings, fallback=fb,
                     committee_html=print_html.report(run, style="committee", **meta, **extra),
                     working_html=print_html.report(run, style="working", **meta, **extra),
                     docx=print_word.document(run, style="committee", **meta, **extra), **meta)
@@ -263,5 +288,8 @@ def write_report(a: Analysis, out: Path) -> list[Path]:
     (out / "instructions.json").write_text(json.dumps(a.instructions, indent=1, ensure_ascii=False))
     (out / "run.json").write_text(json.dumps({"title": a.title, "release_point": a.release_point,
                                               "input_hash": a.input_hash, "generated": a.generated,
-                                              "counts": a.counts, "draft": a.draft}, indent=1))
+                                              "counts": a.counts, "draft": a.draft,
+                                              "model_fallback": a.fallback.metrics if a.fallback else None,
+                                              "model_fallback_off": a.fallback.off_reason if a.fallback else None},
+                                             indent=1))
     return sorted(out.iterdir())
