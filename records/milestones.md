@@ -1623,7 +1623,8 @@ Code section was found.
     Revenue Code of 1986". The 1939 Code falls to the normal Act path (UNCODIFIED, with its reason).
   - **A drafted parenthetical that disagrees** (review of #38): "Section 61(a) of the Internal Revenue Code of 1986
     (26 U.S.C. 62)" is now UNKNOWN, with both readings as candidates, as on the source-credits path. A parenthetical
-    that agrees resolves as before.
+    that names a note ("26 U.S.C. 61 note") counts as a disagreement too: it names the note, not the section. A
+    parenthetical that agrees resolves as before. (M6 re-measured: unchanged.)
 - **Tests:** `tests/unit/test_title_act.py` builds a synthetic title whose notes have the real index's shape: a
   current name, a redesignated earlier name, an older different code that "may be cited as" its own name, and a
   name that is only mentioned. Only the first two resolve. A disagreeing parenthetical is UNKNOWN, an agreeing one
@@ -1635,3 +1636,100 @@ Code section was found.
   The substantive false-clean rate stays 0 of 373 CLEAN; the raw rate goes 0.1189 -> 0.118. `tests/oracle/m6_baseline.json`
   is updated. It also gains the two zero-valued `clean_off_target_*` fields the gate already writes. Re-measured after
   the review fixes: the same numbers, and the baseline is unchanged.
+
+## M12: Packaging and review (2026-12-23, branch claude/m12)
+
+What is new (docs/11-packaging.md):
+
+- **summary.html**, the front page of every report folder (`src/ramseyer/summary.py`). Every instruction falls into
+  exactly one of three buckets:
+  - **Clean:** CLEAN, NOT_APPLICABLE, or accepted in review.
+  - **Needs review:** WARN, AMBIGUOUS, ALREADY_EXECUTED or STALE_BASELINE, or a clean status that rests on a model
+    reading.
+  - **Broken:** everything else, including what was rejected in review.
+
+  The page shows the counts, the release point, the input hash and the tool version. Each item that needs review
+  shows its source text, its resolution candidates and any model note, with Accept, Reject or Undecided and a note
+  field. It is self-contained: nothing loads from outside.
+- **The review loop.** decisions.json maps an instruction id to accept or reject, a note, and the `source_sha` of
+  the instruction's text (sha256, first 16 hex characters). A decision applies only to an item that needs review and
+  whose text is unchanged. Any other decision is listed as not applied, with the reason, and never used:
+  - an unknown id;
+  - a decision without a `source_sha` (ids are positional, so such a decision could land on another instruction in
+    a revised draft; review of #39);
+  - changed text;
+  - an item that does not need review;
+  - a value other than accept or reject.
+
+  A reject takes the instruction out of the run and re-runs the draft without it. Its row stays, as REJECTED with
+  what the tool had read, under "Instructions not placed" in the print. Nothing is dropped. An accept counts the item
+  as clean and keeps its status and note.
+  - From the command line: `ramseyer analyze DRAFT --decisions decisions.json`. The summary page's "Save
+    decisions.json" button writes the file.
+  - In the app, each choice applies at once. It is saved as decisions.json beside the report, and analyzing the
+    same draft again applies the saved choices.
+- **The report folder** now also holds:
+  - `ir.json`: the parsed instructions with release point, input hash and per-instruction status and bucket;
+  - `run.log`: tool and Python versions, the release point and where its pin came from, timings, buckets and
+    statuses, and the model fallback's calls and costs;
+  - `decisions-applied.json`, when decisions were given.
+- **The app**:
+  - a Summary tab (the summary page, with its controls wired to the app), plus Ledger and flags, and All
+    instructions;
+  - the report folder's location;
+  - a reminder when OLRC has a newer release point than this machine uses (checked at most once a day; offline
+    shows "could not check"). Its **Update** button indexes the newest release point in the background, about 3
+    minutes, while the app keeps working, then switches to it.
+- **Keeping current.** `ramseyer sync --release current --update-pin` indexes the newest release point and records
+  it in `var/local.toml`, a per-machine setting that is never committed. The repository's pin in ramseyer.toml is
+  unchanged. Only the `ramseyer` command and the MCP server use the machine's pin. The gate and builder scripts
+  always read ramseyer.toml's, so on an updated machine they still measure at 119-134, where their baselines were
+  measured (review of #39). run.log says which pin an analysis used. `sync` now skips a release point that is
+  already indexed (`--force` re-indexes it). Pruning never drops ramseyer.toml's pin, this machine's pin or the
+  release point just indexed. Before the review fix, two or three weekly updates would have deleted 119-134.
+- **The MCP tool `analyze_draft`** (in `ramseyer serve-mcp`): it takes a draft file path on this machine and runs
+  the full pipeline. No model is called. It writes the report folder and returns the buckets, each item that needs
+  review or is broken (with its source text and reason), and the folder's path.
+- **Install and quickstart:**
+  - `INSTALL.md`, a step-by-step guide for a non-programmer;
+  - `scripts/install.sh`, which installs uv, Python 3.11 and ramseyer into `.venv`, indexes the Code, and makes a
+    Desktop icon (a `.command` file on macOS, a `.desktop` file on Linux). It can also schedule the weekly update
+    with cron (`--weekly-update`, Mondays 6:17 am).
+  - a README quickstart;
+  - `examples/` with two enrolled bills from GovInfo in bill XML (public domain), both enacted after 119-134:
+    - H.R. 7730 (P.L. 119-142): 2 Clean;
+    - H.R. 2478 (P.L. 119-159): 1 Needs review.
+
+Measured on 2026-12-23 (`scripts/m12_gate.py`, writes `var/m12_gate.md`). The gate copies the repository's files
+into a new folder, with an empty home directory and a PATH that has neither uv nor Python 3.11, and installs from
+there:
+
+| Check | Result |
+| --- | --- |
+| The clean copy holds only the repository's files (no .venv, var/ or .env) | PASS: 216 files |
+| The installer runs from nothing: it fetches uv and Python 3.11, installs ramseyer and makes the icon | PASS |
+| Running the installer again is safe | PASS |
+| The quickstart command writes every report-folder file (12) | PASS: 20 s, Clean 2, Needs review 0, Broken 0 |
+| Every output records tool version, release point and input hash | PASS: summary.html, run.log and run.json |
+| `--decisions`: a reject (REJECTED, Broken, out of the print) and an accept (Clean) | PASS |
+| The app writes the same full report folder, with the same counts as the command line | PASS |
+| In the app, Reject applies at once, is saved in decisions.json and holds on re-analysis | PASS |
+| The app shows a newer release point (or says it could not check) | PASS: 119-162not155 (December 12, 2026), against 119-134 |
+| `serve-mcp` offers `analyze_draft` over stdio, and it writes the same report | PASS: 12 tools, same buckets |
+| A non-programmer installs from INSTALL.md on their own machine and gets a first report in the app | PENDING: Espen |
+
+The gate was run twice, with the same 10 of 10 PASS. The full run (`--full`) installs from nothing, including
+downloading and indexing the Code (119-134), in 224 s. The default run reuses this machine's index (7 s install).
+Unit tests: 546
+pass. Among them, `tests/unit/test_review.py` (buckets, accept, reject, five kinds of decision that are not applied,
+the report folder's files, the decisions-file round trip, a decision in force shown as chosen, and analyze_draft) and new cases in
+`tests/unit/test_app.py` (`/decide`, the update reminder, release-point ordering, and the local pin).
+
+Not done here:
+
+- **Espen's install check** on their own machine (macOS). This is the second half of the M12 gate.
+- **The one-click installer.** The spec says to build it only if the guide proves too fiddly.
+- **The weekly update is cron only.** macOS runs cron jobs, but it may ask for Full Disk Access the first time.
+  launchd would be the native route.
+- **The app's Update button** was checked on the reminder, not by running a full update in the app. The
+  `sync --release current` path it calls is the same one the installer's full run used.

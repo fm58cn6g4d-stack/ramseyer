@@ -4,9 +4,39 @@ Maps draft bills onto the U.S. Code. Every statute text comes from a local index
 OLRC release point, and every output names that release point. The build plan is in `docs/`;
 measured results per milestone are in `records/milestones.md`.
 
-Status: M0–M6c built; see `records/milestones.md`. Merge rules: `CONTRIBUTING.md`.
+Status: M0–M12 built; see `records/milestones.md`. Merge rules: `CONTRIBUTING.md`.
 
-## Setup
+## Quickstart (10 minutes)
+
+Not a programmer? Follow [INSTALL.md](INSTALL.md), the step-by-step guide. Otherwise, on macOS or Linux:
+
+```sh
+bash scripts/install.sh            # uv, Python 3.11, ramseyer in .venv, the Code (~3 min, ~2 GB), a Desktop icon
+.venv/bin/ramseyer analyze examples/sample-draft.xml --out report
+open report/summary.html           # Linux: xdg-open
+.venv/bin/ramseyer app             # the local app: drop a draft on the page, click Analyze
+```
+
+The report folder holds the following files:
+
+| File | Contents |
+| --- | --- |
+| `summary.html` | Clean, Needs review and Broken, with counts, the release point and the input hash; accept or reject each item that needs review |
+| `comparative.html`, `comparative-working.html`, `comparative.docx` | The comparative print (committee style and working redline) and its Word version |
+| `ripple.html` | The ripple graph |
+| `ledger.csv`, `ledger.json`, `flags.json` | The authorization ledger and flags |
+| `ir.json`, `instructions.json` | Parsed instructions with statuses |
+| `run.log`, `run.json` | Versions, timings, model calls and costs |
+
+Review loop: choices made in `summary.html` are saved as `decisions.json`. Apply them with
+`ramseyer analyze DRAFT --decisions decisions.json`. In the app, choices apply at once. A decision applies only to
+the same, unchanged instruction that needs review; any other is reported and never applied.
+
+Keeping current: `ramseyer sync --release current --update-pin` indexes OLRC's newest release point and uses it
+from then on (stored in `var/local.toml`). The app shows a reminder with an Update button. Run
+`bash scripts/install.sh --no-sync --no-launcher --weekly-update` to schedule it every Monday.
+
+## Setup (development)
 
 ```sh
 uv venv -p python3.11 .venv && uv pip install -p .venv/bin/python -e '.[dev]'
@@ -26,7 +56,8 @@ The same functions work from Python (`ramseyer.statute.StatuteService`), the CLI
 
 Tools: `resolve_cite`, `get_section` (operative, plain or xml; `as_of` a loaded release point),
 `get_pincite`, `cross_refs`, `cited_by`, `definitions`, `neighbors`, `search`, `changes`,
-`coverage`, `act_to_code`. Errors come back as `{"error": "not_found" | "ambiguous" | "repealed" |
+`coverage`, `act_to_code`. Over MCP there is also `analyze_draft`: it runs the full pipeline on a draft file on this
+machine (no model is called) and returns the buckets, the items that need review or are broken, and the report folder. Errors come back as `{"error": "not_found" | "ambiguous" | "repealed" |
 "out_of_range", "message": ..., "release_point": ...}`.
 
 ### Claude Code

@@ -71,7 +71,7 @@ def test_a_name_redesignated_as_the_title_resolves_too(resolver):
     assert resolver.title_act("Lorem Code of 2010")[0] == "97"
 
 
-@pytest.mark.parametrize("paren", ["(97 U.S.C. 6)", "(42 U.S.C. 5)"])
+@pytest.mark.parametrize("paren", ["(97 U.S.C. 6)", "(42 U.S.C. 5)", "(97 U.S.C. 5 note)"])
 def test_a_drafted_parenthetical_that_disagrees_is_not_dropped(resolver, paren):
     t = act("Lorem Code of 2030").model_copy(update={"usc_parenthetical": paren})
     r = resolver.resolve(t)

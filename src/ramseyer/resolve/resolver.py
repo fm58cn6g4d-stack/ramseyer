@@ -145,13 +145,14 @@ class Resolver:
             return self._usc(target)
         if target.kind == "act" and target.section and not target.public_law and (ta := self.title_act(target.act)):
             paren = parse_parenthetical(target.usc_parenthetical)
-            if paren.title and paren.section and not paren.preceding and \
-                    (paren.title, paren.section) != (ta[0], target.section):
+            # A parenthetical naming a note ("26 U.S.C. 61 note") names a note, not the section (review of #38).
+            if paren.title and paren.section and \
+                    (paren.note or (paren.title, paren.section) != (ta[0], target.section)):
                 # The drafter's own parenthetical names another place: a reader must see both (review of #38).
                 return self._fail("UNKNOWN", f"{target.cite_raw} is {ta[0]} U.S.C. {target.section}, but the drafted "
-                                  f"parenthetical says {paren.title} U.S.C. {paren.section}",
+                                  f"parenthetical says {paren.title} U.S.C. {paren.section}{' note' if paren.note else ''}",
                                   candidates=[f"{ta[0]} U.S.C. {target.section}",
-                                              f"{paren.title} U.S.C. {paren.section}"], evidence=[ta[1]])
+                                              f"{paren.title} U.S.C. {paren.section}{' note' if paren.note else ''}"], evidence=[ta[1]])
             res = self._usc(target.model_copy(update={"kind": "usc", "title": ta[0]}))
             res.evidence = [ta[1]] + list(res.evidence)
             return res
