@@ -49,6 +49,8 @@ B = ("(b) Section 102(a) of title 98, United States Code, is amended by striking
      "inserting “notify the Secretary”.\n")
 C = ("(c) Section 301 of the Unlisted Program Act is amended by striking “carry out the alpha program” and "
      "inserting “carry out the gamma program”.\n")
+D = ("(d) Section 101(b) of title 98, United States Code, is amended so as to put “ or more” after "
+     "“$1,000,000”.\n")
 
 
 def edit(op, **kw):
@@ -212,6 +214,24 @@ def mechanics_part() -> list[tuple[str, bool, str]]:
     cl = go(settings(), fake, draft)
     checks.append(("Residue of one shape goes in one call", len(fake.calls) == 1 and cl.metrics["verified"] == 3,
                    f"{cl.metrics['residue']} items, {len(fake.calls)} call, {cl.metrics['verified']} verified"))
+    # Review of #37: a reading must match the words, not only run.
+    wrong = {"INSERT_BEFORE for 'after'": edit("INSERT_BEFORE", find_quote=1, insert_quote=0),
+             "occurrence 'each' the instruction does not say": edit("INSERT_AFTER", find_quote=1, insert_quote=0,
+                                                                    occurrence="each")}
+    rej = {k: go(settings(), FakeProposer(replying({"sec2.d#0": answer("sec2.d#0", [e])})), HEAD + D).outcomes[0]
+           for k, e in wrong.items()}
+    right = go(settings(), FakeProposer(replying({"sec2.d#0": answer("sec2.d#0", [edit(
+        "INSERT_AFTER", find_quote=1, insert_quote=0)])})), HEAD + D).outcomes[0]
+    checks.append(("A reading that runs but does not match the instruction's words is rejected",
+                   all(o.outcome == "NEEDS_HUMAN" for o in rej.values()) and right.outcome == "VERIFIED",
+                   "; ".join(f"{k}: {o.outcome}" for k, o in rej.items()) + f"; the right reading: {right.outcome}"))
+    # Review of #37: readings verified one at a time are checked together before use.
+    both = go(settings(), FakeProposer(replying({"sec2.a#0": GOOD["sec2.a#0"], "sec2.d#0": answer(
+        "sec2.d#0", [edit("INSERT_AFTER", find_quote=1, insert_quote=0)])})), HEAD + A + D)
+    bo = {o.item_id: o.outcome for o in both.outcomes}
+    checks.append(("Two readings that each pass alone but clash together: the clashing one is withdrawn",
+                   bo == {"sec2.a#0": "VERIFIED", "sec2.d#0": "NEEDS_HUMAN"} and
+                   not any(i.id.startswith("sec2.d#0~m") for i in both.instructions), str(bo)))
     s = settings()
     go(s, FakeProposer(replying(GOOD)), HEAD + A + B + C)
     log = [json.loads(x) for x in s.log_path.read_text().splitlines()]

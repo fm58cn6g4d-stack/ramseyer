@@ -1537,8 +1537,13 @@ How a proposal is checked before use:
 - The model never writes text. Quotations are numbered (Q0, Q1, ..., and B for the block that follows), and the
   model refers to them by number, so every inserted or struck word is copied by code from the bill.
 - The target must resolve in the index.
+- The op and occurrence must be borne out by the instruction's own words, read with the quotations taken out: an
+  insert "after" must say after, "each place" must say each, and so on. A reading that runs is not yet a reading of
+  these words (review of #37).
 - The edit is run through the engine with the section's other instructions. It must come out CLEAN, and none of the
-  others may get worse.
+  others may move down the status order (WARN to CONFLICT counts).
+- Readings verified one at a time are then run together. One that fails beside the others is withdrawn and marked
+  NEEDS_HUMAN, and the rest are run again until the set holds (review of #37).
 - A failed check is retried once with its reason, then tried once on the escalation model, then marked NEEDS_HUMAN.
   A model that answers "cannot tell" is not asked again, so it is never pushed to guess.
 
@@ -1551,7 +1556,8 @@ Cost, privacy and records:
 - Per-bill caps: 400,000 tokens and $3.00. Reaching either marks the rest of the bill's residue NEEDS_HUMAN.
 - Residue of one shape is sent in one call, up to 6 items.
 - Answers are cached in `var/cache/fallback.sqlite`. The key covers the prompt version, the item and target text,
-  the release point, the model and the effort.
+  the release point, the model, the effort, and a hash of the system prompt and answer schema. A row written under
+  an older schema is asked again rather than read.
 - Each item gets one line in `var/residue_log.jsonl`. `ramseyer residue report` groups the log by shape and writes
   grammar-rule fixture drafts for any shape seen at least 3 times with at least 90% of proposals verified.
 - **Models:** `claude-sonnet-5-6` at medium effort, escalating to `claude-opus-5-6` at high effort. docs/10 named
@@ -1561,7 +1567,7 @@ Cost, privacy and records:
 - The SDK request shape was checked against a local stand-in server: effort and the JSON schema go in one
   `output_config`, plus `fallbacks: "default"` and its beta header.
 
-Gate (`scripts/m11_gate.py`, offline part): **10 of 10 pass**, on the red team's synthetic index with a stand-in
+Gate (`scripts/m11_gate.py`, offline part): **12 of 12 pass**, on the red team's synthetic index with a stand-in
 model.
 
 - A good reading is verified, applied, and its words are the bill's.
@@ -1576,6 +1582,9 @@ model.
 - The cache replays a bill at zero calls.
 - The token and dollar caps each stop calls after one.
 - Three items of one shape go in one call.
+- A reading that runs but does not match the words (INSERT_BEFORE for "after"; "each" where the instruction does not
+  say it) is rejected, and the right reading is verified.
+- Two readings that each pass alone but clash together: the clashing one is withdrawn and never applied.
 - The log has one line per item, and the residue report reads it.
 
 Residue on the M6 tuning run (3,408 instruction traces): 197 unparsed (target in the Code or unknown), 98 text edits
@@ -1584,4 +1593,9 @@ under "… is—" that are not instructions at all. The model is expected to ans
 
 Not yet measured: the live run (`scripts/m11_gate.py --live`). It reruns the M6 tuning gate with the fallback on and
 grades every section a verified proposal reaches against OLRC's next release point. It needs an Anthropic
-credential, and it sends only enacted law, not a draft. Tests: 523 pass.
+credential, and it sends only enacted law, not a draft. Tests: 528 pass.
+
+**Review round 1 (#37, changes requested).** Three blocking findings, each reproduced on the synthetic index and
+fixed with a test and a gate check: readings were not checked against the instruction's words; proposals were
+verified alone but applied together; "worse" only counted a fall from CLEAN. The optional note (system prompt and
+schema missing from the cache key; old cache rows could crash a run) is fixed too.

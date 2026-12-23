@@ -37,7 +37,8 @@ from ramseyer.data.index import LookupError_
 from ramseyer.data.indexer import text_of
 from ramseyer.fallback.client import Proposer, Usage
 from ramseyer.fallback.schema import Answer, Answers, Edit
-from ramseyer.parse.grammar import PH_RE, Ctx, apply_head, lift_quotes, shape_hash
+from ramseyer.dryrun.engine import SEVERITY
+from ramseyer.parse.grammar import PH_RE, Ctx, apply_head, lift_quotes, quote_free, shape_hash
 from ramseyer.parse.ir import Instruction, Target
 
 PROMPT_VERSION = "m11-1"
@@ -330,36 +331,98 @@ def to_instructions(answer: Answer, it: Item) -> tuple[list[Instruction], str | 
     return out, None
 
 
-def verify_unparsed(new: list[Instruction], it: Item, instructions: list[Instruction], run, resolver, baseline,
-                    run_bill) -> str | None:
-    """None when every proposed edit resolves and runs CLEAN with the section's other instructions, and none of
-    them gets worse; else why not."""
-    secs = set()
+def _rank(status: str | None) -> int:
+    return SEVERITY.index(status) if status in SEVERITY else len(SEVERITY)
+
+
+# Words the instruction itself must use for a reading to be accepted (review of #37: a reading that runs is not yet
+# a reading of these words). Checked on the quote-free text, so quoted matter never supplies a cue.
+STRIKE_W = r"\b(?:strik|delet|remov|omit|eliminat)\w*"
+INSERT_W = r"\b(?:insert|substitut|put|add|plac|replac)\w*"
+OP_CUES = {
+    "STRIKE_INSERT": (STRIKE_W, INSERT_W), "STRIKE": (STRIKE_W,), "STRIKE_THROUGH": (STRIKE_W, r"\bthrough\b"),
+    "INSERT_AFTER": (INSERT_W, r"\bafter\b"), "INSERT_BEFORE": (INSERT_W, r"\bbefore\b"),
+    "ADD_END": (INSERT_W + r"|\bappend\w*", r"\bend\b"),
+    "ADD_UNIT_AFTER": (INSERT_W, r"\bafter\b"), "ADD_UNIT_BEFORE": (INSERT_W, r"\bbefore\b"),
+    "REPLACE_UNIT": (r"\bread\b|" + INSERT_W,), "STRIKE_UNIT": (STRIKE_W,),
+    "REDESIGNATE": (r"\b(?:redesignat|renumber)\w*",), "REPEAL": (r"\brepeal\w*",),
+    "AMEND_HEADING": (r"\b(?:heading|caption)s?\b",)}
+EACH_W = r"\b(?:each|every)\b[^.;]{0,40}\b(?:place|time|appears?)\b|\bwherever\b|\ball (?:places|instances)\b"
+
+
+def check_wording(new: list[Instruction], it: Item) -> str | None:
+    """None when each edit's op and occurrence are borne out by the instruction's own words."""
+    words = quote_free(it.instruction.source_text).lower()
     for n in new:
-        res = resolver.resolve(n.target)
-        if res.outcome != "CODIFIED" or res.section_id is None:
-            return f"target {n.target.cite_norm or n.target.cite_raw} does not resolve ({res.outcome}: " \
-                   f"{(res.reason or '')[:120]})"
-        secs.add(resolver.ix._node(res.section_id).identifier)
+        missing = [c for c in OP_CUES.get(n.op, ()) if not re.search(c, words)]
+        if missing:
+            return f"{n.op} is not what the instruction says: it has no word matching /{missing[0]}/"
+        each = re.search(EACH_W, words)
+        if n.occurrence == "each" and not each:
+            return "occurrence 'each', but the instruction does not say each place the words appear"
+        if n.occurrence == "first" and each and n.find:
+            return "the instruction says each place the words appear, but the reading changes only the first"
+        if n.occurrence == "last" and not re.search(r"\blast\b", words):
+            return "occurrence 'last', but the instruction does not say last"
+    return None
+
+
+def trial(proposals: dict[str, list[Instruction]], instructions: list[Instruction], run, resolver, baseline,
+          run_bill) -> dict[str, str]:
+    """Run the given proposals together, each in place of the instruction it reads, with every other instruction
+    on the sections they reach. Item id -> why it fails (absent: it ran CLEAN and made no other instruction worse).
+    A proposal that fails alone fails here too; one that only fails beside another is caught here (review of #37)."""
+    fails: dict[str, str] = {}
+    secs: dict[str, set[str]] = {}
+    for item_id, new in proposals.items():
+        for n in new:
+            res = resolver.resolve(n.target)
+            if res.outcome != "CODIFIED" or res.section_id is None:
+                fails[item_id] = f"target {n.target.cite_norm or n.target.cite_raw} does not resolve " \
+                                 f"({res.outcome}: {(res.reason or '')[:120]})"
+                break
+            secs.setdefault(item_id, set()).add(resolver.ix._node(res.section_id).identifier)
+    live = {k: v for k, v in proposals.items() if k not in fails}
+    if not live:
+        return fails
+    reached = set().union(*(secs[k] for k in live))
     before = statuses(run)
-    others = {tr.instruction.id for tr in run.traces if tr.section in secs and tr.instruction.id != it.id}
+    others = {tr.instruction.id for tr in run.traces if tr.section in reached and tr.instruction.id not in live}
     subset = []
     for ins in instructions:
-        if ins.id == it.id:
-            subset.extend(new)
+        if ins.id in live:
+            subset.extend(live[ins.id])
         elif ins.id in others:
             subset.append(ins)
-    trial = run_bill(subset, resolver, baseline)
-    after = statuses(trial)
-    for n in new:
-        s = after.get(n.id, "NOT_EXECUTED")
-        if s not in GOOD:
-            detail = next((tr.result.detail for tr in trial.traces if tr.instruction.id == n.id and tr.result), "")
-            return f"{n.op} on {n.target.cite_norm or n.target.cite_raw}: {s} ({detail[:160]})"
-    worse = [i for i in others if before.get(i) in GOOD and after.get(i) not in GOOD]
-    if worse:
-        return f"the edit makes {len(worse)} other instruction(s) on the section fail, e.g. {worse[0]}"
-    return None
+    out = run_bill(subset, resolver, baseline)
+    after = statuses(out)
+    for item_id, new in live.items():
+        for n in new:
+            st = after.get(n.id, "NOT_EXECUTED")
+            if st not in GOOD:
+                detail = next((tr.result.detail for tr in out.traces if tr.instruction.id == n.id and tr.result), "")
+                fails[item_id] = f"{n.op} on {n.target.cite_norm or n.target.cite_raw}: {st} ({detail[:160]})"
+                break
+    # Another instruction on a section is worse when its status moves down the severity order (WARN to CONFLICT
+    # counts; review of #37). Every live proposal on that section is blamed.
+    sec_of = {tr.instruction.id: tr.section for tr in out.traces}
+    for i in others:
+        if _rank(after.get(i)) > _rank(before.get(i)):
+            for item_id in live:
+                if sec_of.get(i) in secs[item_id] and item_id not in fails:
+                    fails[item_id] = f"the edit makes another instruction on the section worse: {i} " \
+                                     f"{before.get(i)} -> {after.get(i)}"
+    return fails
+
+
+def verify_unparsed(new: list[Instruction], it: Item, instructions: list[Instruction], run, resolver, baseline,
+                    run_bill) -> str | None:
+    """None when the reading matches the instruction's words, resolves, and runs CLEAN with the section's other
+    instructions without making any of them worse; else why not."""
+    err = check_wording(new, it)
+    if err:
+        return err
+    return trial({it.id: new}, instructions, run, resolver, baseline, run_bill).get(it.id)
 
 
 def verify_unresolved(answer: Answer, it: Item) -> tuple[str | None, str | None]:
@@ -382,6 +445,10 @@ def verify_not_found(answer: Answer, it: Item) -> tuple[str | None, str | None]:
            f"instruction is not changed)", None
 
 
+SCHEMA_HASH = hashlib.sha256((SYSTEM + json.dumps(Answers.model_json_schema(), sort_keys=True)).encode()
+                             ).hexdigest()[:16]
+
+
 # ---- cache and log --------------------------------------------------------------------------------------------
 class Cache:
     def __init__(self, path: Path):
@@ -392,11 +459,16 @@ class Cache:
 
     @staticmethod
     def key(prompt: str, rp: str, model: str, effort: str) -> str:
-        return hashlib.sha256("\x1f".join((PROMPT_VERSION, rp, model, effort, prompt)).encode()).hexdigest()
+        # The system prompt and the answer schema are part of the key, so changing either is a fresh cache.
+        return hashlib.sha256("\x1f".join((PROMPT_VERSION, SCHEMA_HASH, rp, model, effort, prompt)).encode()
+                              ).hexdigest()
 
     def get(self, key: str) -> Answer | None:
         row = self.db.execute("SELECT answer FROM answers WHERE key=?", (key,)).fetchone()
-        return Answer.model_validate_json(row[0]) if row else None
+        try:
+            return Answer.model_validate_json(row[0]) if row else None
+        except ValueError:                      # a row written under an older schema: ask again
+            return None
 
     def put(self, key: str, answer: Answer, model: str, tokens: int) -> None:
         self.db.execute("INSERT OR REPLACE INTO answers VALUES (?,?,?,?,?)",
@@ -543,6 +615,17 @@ def run_fallback(parsed, instructions: list[Instruction], run, resolver, baselin
             outcomes[it.id] = Outcome(it.id, it.kind, "NEEDS_HUMAN", why,
                                       attempts=0 if off else len(settings.attempts()),
                                       escalated=not off)
+    # Proposals were verified one at a time; they are applied together, so check them together, and withdraw any
+    # that fails beside the others until the set is stable (review of #37).
+    while not off:
+        together = {o.item_id: o.instructions for o in outcomes.values() if o.outcome == "VERIFIED"}
+        fails = trial(together, instructions, run, resolver, baseline, run_bill) if len(together) > 1 else {}
+        if not fails:
+            break
+        for item_id, why in fails.items():
+            o = outcomes[item_id]
+            o.outcome, o.instructions = "NEEDS_HUMAN", []
+            o.detail = f"verified alone, but withdrawn: run with the other verified readings, {why}"
     # The bill with verified proposals in place of the instructions they read.
     replace = {o.item_id: o.instructions for o in outcomes.values() if o.outcome == "VERIFIED" and o.instructions}
     out_ins = []

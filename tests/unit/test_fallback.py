@@ -207,3 +207,46 @@ def test_cannot_tell_is_not_retried(resolver, settings):
     r = go(resolver, settings, fake, draft=HEAD + A)
     assert len(fake.calls) == 1 and r.outcomes[0].outcome == "NEEDS_HUMAN"
     assert "could not read it either" in r.outcomes[0].detail
+
+
+D = ("(d) Section 101(b) of title 98, United States Code, is amended so as to put “ or more” after "
+     "“$1,000,000”.\n")
+D_AFTER = answer("sec2.d#0", [edit("INSERT_AFTER", find_quote=1, insert_quote=0)])
+
+
+@pytest.mark.parametrize("bad, why", [
+    (answer("sec2.d#0", [edit("INSERT_BEFORE", find_quote=1, insert_quote=0)]), "INSERT_BEFORE is not what"),
+    (answer("sec2.d#0", [edit("INSERT_AFTER", find_quote=1, insert_quote=0, occurrence="each")]), "'each'"),
+])
+def test_a_reading_must_match_the_instruction_words(resolver, settings, bad, why):
+    """Review of #37: a reading that runs CLEAN is not yet a reading of these words."""
+    r = go(resolver, settings, FakeProposer(replying({"sec2.d#0": bad})), draft=HEAD + D)
+    o = r.outcomes[0]
+    assert o.outcome == "NEEDS_HUMAN" and why in o.detail
+    settings.cache_path = settings.cache_path.with_name("fresh.sqlite")     # not the cached bad answer
+    r = go(resolver, settings, FakeProposer(replying({"sec2.d#0": D_AFTER})), draft=HEAD + D)
+    assert r.outcomes[0].outcome == "VERIFIED"
+
+
+def test_readings_verified_alone_are_checked_together(resolver, settings):
+    """Review of #37: A strikes the words D inserts after, so D fails once A has run."""
+    fake = FakeProposer(replying({"sec2.a#0": GOOD["sec2.a#0"], "sec2.d#0": D_AFTER}))
+    r = go(resolver, settings, fake, draft=HEAD + A + D)
+    out = {o.item_id: o for o in r.outcomes}
+    assert out["sec2.a#0"].outcome == "VERIFIED"
+    assert out["sec2.d#0"].outcome == "NEEDS_HUMAN" and "withdrawn" in out["sec2.d#0"].detail
+    assert not [i for i in r.instructions if i.id.startswith("sec2.d#0~m")]
+
+
+def test_worse_follows_the_severity_order():
+    assert fallback._rank("WARN") < fallback._rank("CONFLICT") < fallback._rank("NOT_EXECUTED")
+
+
+def test_cache_key_covers_the_system_prompt_and_old_rows_are_asked_again(tmp_path, monkeypatch):
+    k1 = fallback.Cache.key("p", "1-1", "m", "medium")
+    monkeypatch.setattr(fallback, "SCHEMA_HASH", "other")
+    assert fallback.Cache.key("p", "1-1", "m", "medium") != k1
+    c = fallback.Cache(tmp_path / "c.sqlite")
+    cols = [r[1] for r in c.db.execute("PRAGMA table_info(answers)")]
+    c.db.execute(f"INSERT INTO answers ({cols[0]}, {cols[1]}) VALUES (?, ?)", ("k", '{"answers_v0": 1}'))
+    assert c.get("k") is None
