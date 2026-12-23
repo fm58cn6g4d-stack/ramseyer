@@ -97,6 +97,15 @@ def main() -> int:
                    f"{len(f.ledger)} rows, {len(HR9036)} expected; unresolved {len(unresolved)}; new authorizations "
                    f"total ${new_total:,} over FY2027-2031" + ("" if got == HR9036 else
                    f"; missing {[x for x in HR9036 if x not in got]}, extra {[x for x in got if x not in HR9036]}")))
+    # 1b. Removed authorizations are marked expired or in effect. In H.R. 9036 all seven had expired (FY2013), so none
+    # is flagged as taking money away.
+    removed = [r for r in f.ledger if r.change == "removed or replaced"]
+    live = [x for x in f.flags if x.rule_id == "removes-live-authorization"]
+    checks.append(("H.R. 9036: every removed authorization is marked expired, and none is flagged as still in effect",
+                   len(removed) == 7 and all(r.in_effect == "expired" for r in removed) and not live,
+                   f"{sum(r.in_effect == 'expired' for r in removed)} of {len(removed)} removed rows expired (last year "
+                   f"FY{max((r.fy_end or 0) for r in removed)}; current FY{f.ledger[0].as_of}); live-removal flags: "
+                   f"{len(live)}"))
     # 2. Three enacted laws.
     for name, (url, want, bounded) in ENACTED.items():
         text, _ = read_draft("law.xml", fetch.get(url).path.read_bytes())
