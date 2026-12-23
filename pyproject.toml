@@ -10,6 +10,7 @@ dependencies = [
     "typer>=0.12",
     "python-docx>=1.1",
     "mcp>=2.3,<3",
+    "pyyaml>=6",                # M10: the flag rules file (src/ramseyer/flags/rules.yaml)
 ]
 
 [project.optional-dependencies]
@@ -31,7 +32,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # M9: the ripple graph embeds Cytoscape.js (MIT; cdnjs 3.30.2, hash checked in ramseyer.ripple_html).
-ramseyer = ["assets/*.js", "data/*.sql"]
+ramseyer = ["assets/*.js", "data/*.sql", "flags/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

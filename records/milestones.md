@@ -1435,3 +1435,75 @@ opens offline and on networks that block CDNs, and opening a report contacts no 
 - Definition edges are a phrase match. The edge says "Possible" because a match is not proof of use. Terms are
   listed for at most 40 sections each, and a note counts the rest.
 - CFR and Statutes at Large links are v2, as planned.
+
+## M10: Flags and the authorization ledger (2026-12-23, branch claude/m10-flags)
+
+**Gate as planned:** "Authorization ledger CSV and flag report produced for the American Passenger Rail Network Act."
+No such draft exists. Espen supplied H.R. 9036, the American High-Speed Rail Act (119th Congress, introduced May 26,
+2026), in its place. Result: PASS.
+
+**Built:**
+- **`flags/rules.yaml`:** patterns, statute cites and the committee-referral table, kept in data for Espen to
+  maintain. Every cite is marked verify first.
+- **`flags/__init__.py`:**
+  - **The authorization ledger.**
+    - Each changed section's authorization sentences are compared before and after the dry-run, on the Code and on
+      Act text, giving rows that are "new or changed" or "removed or replaced".
+    - Authorizations in quoted text the dry-run could not place are added as "new, not placed", and those in the
+      bill's own freestanding provisions as "new".
+    - Forms read:
+      - per year over a range, a single year, or a period total;
+      - "such sums";
+      - without fiscal year limitation;
+      - ongoing ("for fiscal year 2027 and each succeeding fiscal year", with no total);
+      - a list of amounts each for its own section, sharing one fiscal-year range;
+      - the amount-first form.
+    - Anything else is UNRESOLVED with its sentence and a reason, never estimated.
+    - Mentions of authorized amounts that are not authorizations ("No additional funds are authorized…") are not
+      rows.
+    - Each row is pinned to the instruction that made or removed it.
+  - **Flags:** each quotes its evidence and bill location. They cover deadlines, rulemaking, new programs and
+    offices, reports, sunsets (including each authorization's final fiscal year) and effective dates.
+  - **Cross-cutting requirements:** present or absent only.
+  - **Likely referral:** a ranked guess, labelled heuristic.
+- **Outputs:** `ledger.csv`, `ledger.json` and `flags.json` in every report folder. The app's Summary tab shows the
+  ledger (new authorizations first) and the flags, with downloads. PyYAML is added as a dependency.
+
+**Gate (`scripts/m10_gate.py` -> `var/m10_gate.md`, outputs in `var/m10/`):**
+
+| Check | Result |
+| --- | --- |
+| H.R. 9036's ledger equals an answer key read by hand from the bill and from 49 U.S.C. 26104 and 26106 at 119-134 | PASS. 11 rows, 0 unresolved: new authorizations of $3B, $3B and $35B a year (26104) and $20M a year (MAP-21 sec. 20005(b)) for FY2027-2031, $205.1B in all; it replaces $30M + $30M a year (FY2006-2013) and $150M-$350M a year (FY2009-2013) |
+| Three enacted laws: the ledger matches the amounts printed in the law (answer key read by hand, every "authorized to be appropriated" in each law checked) | PASS. 119-101: $1,000,000,000. 119-75: $11,172,992,000 (three without fiscal year limitation). 118-40: $6,510,000,000 plus $1,236,000,000 a year from FY2027 on |
+| Every flag carries an evidence quote and a bill location | PASS, 11 flags |
+| Removing any one rule from the YAML removes its flags and nothing else | PASS, all 21 rules tried |
+| The referral guess ranks H.R. 9036's actual committees first (Transportation and Infrastructure; Ways and Means) | PASS (a heuristic, on one bill) |
+
+**What checking against the law caught:**
+- 118-40's fourth amount is "for fiscal year 2027 and each succeeding fiscal year". It was first read as one year; it
+  is now an ongoing row with no total.
+- The first pattern also took sentences that only mention authorized amounts (in 119-75 and 119-101). It now takes
+  only authorizing sentences.
+
+**Review fixes (PR #35):**
+- "for fiscal year 2026 and each of the 4 succeeding fiscal years" is now five years, and "and each fiscal year
+  thereafter" is ongoing. Any other continuation after a single year is UNRESOLVED; before the fix it was read as one
+  year.
+- A clause now ends with its unit: "; and (b) ..." closes it unless the authorization itself opened the list. A
+  neighboring unit's amounts no longer become rows, and an edit next door no longer makes an authorization look
+  removed and re-added.
+- "Such sums as may be necessary", with no years, is its own kind (indefinite).
+- Sub-allocations ("Of the amounts authorized …") stay UNRESOLVED, with a reason saying they are not new money.
+- A malformed pattern in rules.yaml is reported as a "rule could not run" flag; it no longer stops the analysis.
+- Re-review: a later amount never takes an earlier amount's year. A year read before an amount ("for fiscal year
+  2027, $7,000,000") is used only when that phrase was not the previous amount's own. An amount whose own year phrase
+  cannot be read is UNRESOLVED. ", to remain available …", "to carry out …" and ", and such sums …" after a year read
+  as that one year again.
+
+**Limits:**
+- An authorization renewed by swapping only its amount or years inside existing law (as in the Autism CARES Act of
+  2024) shows only in the dry-run's before and after, so it is found for drafts but not when grading an enacted law
+  from its text alone.
+- The flag patterns are first drafts. On H.R. 9036 they found no deadline or report, which matches the bill.
+- The 13 rule cites are unverified until Espen or a session checks them against the Code.
+- The referral guess was measured on one bill.

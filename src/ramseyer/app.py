@@ -63,6 +63,31 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.p)); });
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const money = n => n === null || n === undefined ? '' : '$' + Number(n).toLocaleString('en-US');
+function ledgerHtml(d) {
+  const f = d.findings; if (!f) return '';
+  const rows = f.ledger.map(r => '<tr><td>' + esc(r.change) + (r.status === 'UNRESOLVED' ? ' <b class="err">UNRESOLVED</b>' : '') +
+    '</td><td>' + money(r.amount) + (r.kind === 'each_year' ? ' a year' : r.kind === 'ongoing' ? ' a year, ongoing' : '') +
+    '</td><td>' + (r.fy_start ? 'FY' + r.fy_start + (r.fy_end && r.fy_end !== r.fy_start ? '–' + r.fy_end : r.kind === 'ongoing' ? ' on' : '') : esc(r.kind)) +
+    '</td><td>' + money(r.total) + '</td><td>' + esc(r.program) + '</td><td>' + esc(r.target) + '</td><td>' + esc(r.bill_loc) +
+    '</td><td title="' + esc(r.sentence) + '">' + esc(r.reason || (r.sentence.length > 160 ? r.sentence.slice(0, 160) + '…' : r.sentence)) +
+    '</td></tr>').join('');
+  return '<h3>Authorization ledger</h3>' + (f.ledger.length ? '<table><tr><th>Change</th><th>Amount</th><th>Years</th>' +
+    '<th>Total</th><th>Program</th><th>Where</th><th>Bill</th><th>Sentence</th></tr>' + rows + '</table>' :
+    '<p class="muted">No authorizations of appropriations are added, changed or removed.</p>') +
+    '<p><a href="/report/' + d.id + '/ledger.csv" download>Download the ledger (CSV)</a> · <a href="/report/' + d.id +
+    '/flags.json" download>Flags and ledger (JSON)</a></p>';
+}
+function flagsHtml(d) {
+  const f = d.findings; if (!f) return '';
+  const fl = f.flags.map(x => '<tr><td>' + esc(x.severity) + '</td><td>' + esc(x.label) + '</td><td>' + esc(x.bill_loc) +
+    '</td><td>' + esc(x.evidence) + '</td></tr>').join('');
+  const cc = f.cross_cutting.map(c => esc(c.name) + ': ' + (c.present ? 'referenced' : 'not referenced')).join('; ');
+  return '<h3>Flags</h3><p class="muted">Each flag quotes the text that triggered it; judgment stays with you. ' +
+    'Referral guesses are heuristic. ' + f.unverified_cites.length + ' rule cites are still marked verify first.</p>' +
+    (fl ? '<table><tr><th>Level</th><th>Flag</th><th>Bill</th><th>Evidence</th></tr>' + fl + '</table>' : '') +
+    '<p class="muted">Cross-cutting requirements in the new text (present or absent only): ' + cc + '</p>';
+}
 go.onclick = async () => {
   go.disabled = true; document.getElementById('state').textContent = 'Analyzing… (a large bill can take a few minutes)';
   const r = await fetch('/analyze?name=' + encodeURIComponent(chosen.name) +
@@ -86,7 +111,9 @@ go.onclick = async () => {
   document.getElementById('p-sum').innerHTML = w + '<p>' + counts + '</p><p class="muted">Release point ' +
     esc(d.release_point) + ' · input ' + esc(d.input_hash.slice(0, 12)) + ' · ' + esc(d.generated) + '</p>' +
     '<p><a href="/report/' + d.id + '/comparative.docx" download>Download the Word version</a></p>' +
-    '<table><tr><th>Status</th><th>Target</th><th>Instruction</th><th>Why</th></tr>' + rows + '</table>';
+    ledgerHtml(d) + flagsHtml(d) +
+    '<h3>Instructions</h3><table><tr><th>Status</th><th>Target</th><th>Instruction</th><th>Why</th></tr>' + rows +
+    '</table>';
 };
 </script></body></html>"""
 
@@ -132,10 +159,13 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                 return self._send(200, page.encode(), "text/html; charset=utf-8")
             parts = self.path.split("/")
             if len(parts) == 4 and parts[1] == "report" and parts[2].isalnum() and \
-                    parts[3] in ("comparative.html", "comparative-working.html", "comparative.docx", "ripple.html"):
+                    parts[3] in ("comparative.html", "comparative-working.html", "comparative.docx", "ripple.html",
+                                 "ledger.csv", "flags.json"):
                 path = root / parts[2] / parts[3]
                 if path.exists():
                     kind = "text/html; charset=utf-8" if parts[3].endswith(".html") else \
+                        "text/csv; charset=utf-8" if parts[3].endswith(".csv") else \
+                        "application/json; charset=utf-8" if parts[3].endswith(".json") else \
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     return self._send(200, path.read_bytes(), kind)
             self._send(404, b"not found", "text/plain")
@@ -158,7 +188,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
             write_report(a, root / rid)
             body = {"id": rid, "counts": a.counts, "instructions": a.instructions, "release_point": a.release_point,
                     "input_hash": a.input_hash, "generated": a.generated, "draft": a.draft,
-                    "ripple": bool(a.ripple_html)}
+                    "ripple": bool(a.ripple_html),
+                    "findings": a.findings.as_dict() if a.findings is not None else None}
             self._send(200, json.dumps(body, ensure_ascii=False).encode(), "application/json")
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

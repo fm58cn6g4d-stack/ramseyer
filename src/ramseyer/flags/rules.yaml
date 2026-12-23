@@ -1,0 +1,137 @@
+# M10 flag rules (docs/09-flags.md). Espen maintains this file; ramseyer only reads it.
+#
+# Every finding quotes the text that triggered it, and judgment stays with the reader: a flag surfaces, it never
+# decides. Patterns are Python regular expressions, matched case-insensitively against the bill's new text: text
+# the bill inserts into law (quoted matter) and its own freestanding provisions. The wording of the amending
+# instructions themselves is not new law and is not scanned.
+#
+# Every statute cite below is marked verify: first. Confirm it against the current Code (and record what you find
+# in records/verify-first.md) before relying on it; until then the reports show it as unverified.
+
+version: 1
+
+# Patterns that mark a provision for attention. severity: info (worth knowing) or review (someone should read it).
+rules:
+  - id: deadline-period
+    flag: deadline
+    severity: review
+    label: New deadline (period after an event)
+    pattern: '\b(?:not later than|within|no later than)\s+(?:\d+|[a-z]+(?:-[a-z]+)?)\s+(?:days?|months?|years?)\s+(?:after|of|from|following|before)\b'
+  - id: deadline-date
+    flag: deadline
+    severity: review
+    label: New deadline (calendar date)
+    pattern: '\b(?:not later than|no later than|by)\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}'
+  - id: regulations
+    flag: deadline
+    severity: review
+    label: Rulemaking required
+    pattern: '\bshall\s+(?:promulgate|issue|prescribe|publish)\s+(?:final\s+|interim\s+(?:final\s+)?)?(?:regulations|rules|guidance)\b'
+  - id: new-program
+    flag: new-program
+    severity: review
+    label: New program, office or body
+    pattern: '\b(?:shall|may)\s+establish\s+(?:a|an)\s+[^.;]{0,100}?\b(?:program|office|council|commission|task force|advisory committee|working group|center|fund|board)\b'
+  - id: report
+    flag: report
+    severity: info
+    label: New report requirement
+    pattern: '\bshall\s+(?:submit|transmit|provide)\s+(?:to\s+[^.;]{0,160}?)?(?:an?\s+|the\s+)?(?:annual\s+|biennial\s+|final\s+|interim\s+)?report\b'
+  - id: sunset-clause
+    flag: sunset
+    severity: review
+    label: Sunset or termination
+    pattern: '\b(?:shall\s+(?:terminate|expire|sunset)|shall\s+cease\s+to\s+(?:be\s+in\s+effect|have\s+(?:any\s+)?(?:force\s+or\s+)?effect|exist)|sunset\s+date)\b'
+  - id: authorization-final-year
+    flag: sunset
+    severity: info
+    label: Authorization ends
+    from: ledger              # the final fiscal year of each new or changed authorization in the ledger
+  - id: effective-date
+    flag: effective-date
+    severity: info
+    label: Effective date or applicability
+    pattern: '\b(?:shall\s+take\s+effect|shall\s+apply\s+to\s+(?:any\s+)?[^.;]{0,80}?(?:on\s+or\s+after|beginning)|effective\s+(?:on|beginning)\s+(?:the\s+date|[A-Z]))'
+
+# Cross-cutting requirements: reported as present or absent in the bill's new text, nothing more.
+cross_cutting:
+  - id: buy-america
+    name: Buy America (rail and surface transportation)
+    cite: 49 U.S.C. 22905(a); 49 U.S.C. 24305(f); 23 U.S.C. 313
+    verify: first
+    patterns: ['Buy America', 'section 22905\(a\)', '24305\(f\)', 'section 313 of title 23']
+  - id: davis-bacon
+    name: Davis-Bacon prevailing wages
+    cite: 40 U.S.C. 3141 et seq.
+    verify: first
+    patterns: ['Davis-Bacon', 'subchapter IV of chapter 31 of title 40', '40 U\.S\.C\. 3141', 'prevailing wages?']
+  - id: nepa
+    name: National Environmental Policy Act review
+    cite: 42 U.S.C. 4321 et seq.
+    verify: first
+    patterns: ['National Environmental Policy Act', '42 U\.S\.C\. 4321', 'environmental review']
+  - id: rail-labor
+    name: Rail labor statutes (Railway Labor Act, Railroad Retirement Act, Railroad Unemployment Insurance Act)
+    cite: 45 U.S.C. 151 et seq.; 45 U.S.C. 231 et seq.; 45 U.S.C. 351 et seq.
+    verify: first
+    patterns: ['Railway Labor Act', 'Railroad Retirement Act', 'Railroad Unemployment Insurance Act']
+  - id: civil-rights
+    name: Title VI of the Civil Rights Act of 1964
+    cite: 42 U.S.C. 2000d et seq.
+    verify: first
+    patterns: ['title VI of the Civil Rights Act of 1964', '42 U\.S\.C\. 2000d']
+
+# Likely committee referral: a heuristic, ranked by how much of the bill touches each committee's jurisdiction.
+# Code ranges are matched against the Code sections the bill changes; keywords against its new text.
+# Sources: House Rule X, clause 1; Senate Rule XXV, clause 1. Both verify first.
+referral:
+  - id: rail-transportation
+    house: Transportation and Infrastructure
+    senate: Commerce, Science, and Transportation
+    basis: House Rule X, cl. 1(r) (railroads); Senate Rule XXV, cl. 1(f) (transportation)
+    verify: first
+    code: [{title: '49', from: 20101, to: 28505}, {title: '45'}]
+  - id: highways
+    house: Transportation and Infrastructure
+    senate: Environment and Public Works
+    basis: House Rule X, cl. 1(r); Senate Rule XXV, cl. 1(h) (Federal-aid highways)
+    verify: first
+    code: [{title: '23'}]
+  - id: aviation-motor-carrier-pipeline
+    house: Transportation and Infrastructure
+    senate: Commerce, Science, and Transportation
+    basis: House Rule X, cl. 1(r); Senate Rule XXV, cl. 1(f)
+    verify: first
+    code: [{title: '49', from: 1, to: 20100}, {title: '49', from: 30101, to: 80504}]
+  - id: revenue
+    house: Ways and Means
+    senate: Finance
+    basis: House Rule X, cl. 1(t) (revenue measures); Senate Rule XXV, cl. 1(i)
+    verify: first
+    code: [{title: '26'}]
+    keywords: ['Internal Revenue Code', 'gross income', 'credit against the tax', 'excise tax']
+  - id: public-lands
+    house: Natural Resources
+    senate: Energy and Natural Resources
+    basis: House Rule X, cl. 1(m); Senate Rule XXV, cl. 1(g)
+    verify: first
+    code: [{title: '16'}, {title: '43'}]
+  - id: labor
+    house: Education and Workforce
+    senate: Health, Education, Labor, and Pensions
+    basis: House Rule X, cl. 1(e); Senate Rule XXV, cl. 1(m)
+    verify: first
+    code: [{title: '29'}]
+    keywords: ['National Labor Relations Act']
+  - id: health
+    house: Energy and Commerce
+    senate: Finance; Health, Education, Labor, and Pensions
+    basis: House Rule X, cl. 1(f); Senate Rule XXV, cl. 1(i), 1(m)
+    verify: first
+    code: [{title: '42', from: 201, to: 300, note: 'Public Health Service Act'}, {title: '42', from: 1395, to: 1396}]
+  - id: armed-services
+    house: Armed Services
+    senate: Armed Services
+    basis: House Rule X, cl. 1(c); Senate Rule XXV, cl. 1(c)
+    verify: first
+    code: [{title: '10'}, {title: '50'}]

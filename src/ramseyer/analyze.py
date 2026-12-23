@@ -30,6 +30,7 @@ class Analysis:
     act: object = None              # instructions on Act text outside the Code, run on HOLC's compilations (ActBill)
     draft: dict | None = None       # how a Word draft was read: tracked changes accepted or rejected, and counts (M7)
     ripple_html: str = ""           # the ripple graph of the Code sections the draft changes (M9)
+    findings: object = None         # the authorization ledger and flags (M10), ramseyer.flags.Findings
 
 
 def draft_text(name: str, data: bytes, changes: str = "accept") -> str:
@@ -88,7 +89,8 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
     from ramseyer.parse import parse_text
     text, draft = read_draft(name, data, changes)
     r = resolver()
-    instructions = parse_text(text).instructions
+    parsed = parse_text(text)
+    instructions = parsed.instructions
     run = run_bill(instructions, r, r.ix)
     try:
         ver = version("ramseyer")
@@ -116,7 +118,13 @@ def analyze(name: str, data: bytes, changes: str = "accept") -> Analysis:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     extra = dict(act=act, unplaced=unplaced)
     ripple = ripple_page(run, r.ix, meta)
+    from ramseyer import flags as flagmod
+    by_id = {i.id: i for i in instructions}
+    findings = flagmod.find(parsed, instructions, run, act,
+                            [by_id[row["id"]] for row in rows if row.get("placed") == "none" and row["id"] in by_id],
+                            cite=_cite, amended=amended_sections(run))
     return Analysis(counts=counts, instructions=rows, run=run, act=act, draft=draft, ripple_html=ripple,
+                    findings=findings,
                     committee_html=print_html.report(run, style="committee", **meta, **extra),
                     working_html=print_html.report(run, style="working", **meta, **extra),
                     docx=print_word.document(run, style="committee", **meta, **extra), **meta)
@@ -177,16 +185,25 @@ def place(rows: list[dict], run, act) -> list[tuple[str, str, str]]:
     return unplaced
 
 
-def ripple_page(run, ix, meta: dict) -> str:
-    """The ripple graph (M9) of the Code sections the dry-run changed, with its redesignations."""
-    from lxml import etree
+def _cite(ident: str) -> str:
+    from ramseyer.ripple import _cite as c
+    return c(ident)
 
-    from ramseyer import ripple
-    from ramseyer.ripple_html import render
+
+def amended_sections(run) -> list[str]:
+    """The Code sections the dry-run changed."""
+    from lxml import etree
 
     def changed(w) -> bool:
         return w.removed or w.original is None or w.el is None or etree.tostring(w.el) != etree.tostring(w.original)
-    amended = [ident for ident, w in run.working.items() if ident.startswith("/us/usc/") and changed(w)]
+    return [ident for ident, w in run.working.items() if ident.startswith("/us/usc/") and changed(w)]
+
+
+def ripple_page(run, ix, meta: dict) -> str:
+    """The ripple graph (M9) of the Code sections the dry-run changed, with its redesignations."""
+    from ramseyer import ripple
+    from ramseyer.ripple_html import render
+    amended = amended_sections(run)
     moves = []
     for tr in run.traces:
         ins = tr.instruction
@@ -226,6 +243,20 @@ def write_report(a: Analysis, out: Path) -> list[Path]:
     files = {"comparative.html": a.committee_html, "comparative-working.html": a.working_html}
     if a.ripple_html:
         files["ripple.html"] = a.ripple_html
+    if a.findings is not None:
+        import csv
+        import io
+        f = a.findings
+        files["ledger.json"] = json.dumps([r.as_dict() for r in f.ledger], indent=1, ensure_ascii=False)
+        files["flags.json"] = json.dumps(f.as_dict(), indent=1, ensure_ascii=False)
+        buf = io.StringIO()
+        cols = ["change", "status", "amount", "kind", "fy_start", "fy_end", "total", "program", "target", "source",
+                "bill_loc", "sentence", "reason"]
+        w = csv.DictWriter(buf, fieldnames=cols)
+        w.writeheader()
+        for r in f.ledger:
+            w.writerow({k: v for k, v in r.as_dict().items() if k in cols})
+        files["ledger.csv"] = buf.getvalue()
     for name, body in files.items():
         (out / name).write_text(body, encoding="utf-8")
     (out / "comparative.docx").write_bytes(a.docx)
