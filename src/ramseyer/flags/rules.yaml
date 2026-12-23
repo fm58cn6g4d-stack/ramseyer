@@ -47,6 +47,11 @@ rules:
     severity: info
     label: Authorization ends
     from: ledger              # the final fiscal year of each new or changed authorization in the ledger
+  - id: removes-live-authorization
+    flag: funding-removed
+    severity: review
+    label: Removes an authorization that is still in effect
+    from: ledger-removed      # removed or replaced ledger rows whose fiscal years have not all passed
   - id: effective-date
     flag: effective-date
     severity: info

@@ -251,7 +251,7 @@ def write_report(a: Analysis, out: Path) -> list[Path]:
         files["flags.json"] = json.dumps(f.as_dict(), indent=1, ensure_ascii=False)
         buf = io.StringIO()
         cols = ["change", "status", "amount", "kind", "fy_start", "fy_end", "total", "program", "target", "source",
-                "bill_loc", "sentence", "reason"]
+                "bill_loc", "sentence", "reason", "in_effect", "as_of"]
         w = csv.DictWriter(buf, fieldnames=cols)
         w.writeheader()
         for r in f.ledger:

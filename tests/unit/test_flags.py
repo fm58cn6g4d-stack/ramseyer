@@ -195,3 +195,43 @@ def test_a_malformed_rule_is_reported_and_the_others_still_run(found):
     bad = [x for x in g.flags if x.flag == "rule-error"]
     assert len(bad) == 1 and bad[0].rule_id == rules["rules"][0]["id"] and "rules.yaml" in bad[0].evidence
     assert {x.rule_id for x in g.flags} - {bad[0].rule_id} == {x.rule_id for x in f.flags} - {bad[0].rule_id}
+
+
+def test_fiscal_year_starts_in_october():
+    import datetime
+    assert flags.fiscal_year(datetime.date(2026, 9, 30)) == 2026
+    assert flags.fiscal_year(datetime.date(2026, 10, 1)) == 2027
+
+
+@pytest.mark.parametrize("sentence,want", [
+    ("There are authorized to be appropriated $5,000,000 for each of fiscal years 2006 through 2013.", "expired"),
+    ("There are authorized to be appropriated $5,000,000 for each of fiscal years 2024 through 2028.", "in effect"),
+    ("There are authorized to be appropriated $5,000,000 for fiscal year 2027.", "in effect"),
+    ("There are authorized to be appropriated $5,000,000 for fiscal year 2026.", "expired"),
+    ("There are authorized to be appropriated $5,000,000 for fiscal year 2009 and each fiscal year thereafter.",
+     "in effect"),
+    ("There are authorized to be appropriated, without fiscal year limitation, $5,000,000.", "in effect"),
+    ("There are authorized to be appropriated $5,000,000 to carry out this section.", "unknown"),
+])
+def test_removed_authorizations_are_marked_expired_or_in_effect(sentence, want):
+    import datetime
+    rows = flags._rows(sentence, "removed or replaced", "t", "Code", "sec1")
+    fy = flags.fiscal_year(datetime.date(2026, 12, 23))
+    assert [flags._standing(r, fy) for r in rows] == [want]
+
+
+def test_only_a_live_removal_is_flagged(monkeypatch):
+    import datetime
+    day = datetime.date(2026, 12, 23)
+    rows = (flags._rows("There are authorized to be appropriated $5,000,000 for each of fiscal years 2006 through "
+                        "2013.", "removed or replaced", "t", "Code", "sec1") +
+            flags._rows("There are authorized to be appropriated $7,000,000 for each of fiscal years 2025 through "
+                        "2029.", "removed or replaced", "t", "Code", "sec2"))
+    for r in rows:
+        r.in_effect = flags._standing(r, flags.fiscal_year(day))
+    monkeypatch.setattr(flags, "ledger", lambda *a, **k: rows)
+    parsed = parse_text("SEC. 1. PLACEHOLDER.\nThe Secretary shall do a placeholder thing.\n")
+    f = flags.find(parsed, parsed.instructions, today=day)
+    live = [x for x in f.flags if x.rule_id == "removes-live-authorization"]
+    assert [x.bill_loc for x in live] == ["sec2"] and live[0].severity == "review"
+    assert "in effect" in live[0].label and "2025-2029" in live[0].label

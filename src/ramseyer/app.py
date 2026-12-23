@@ -66,7 +66,10 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&l
 const money = n => n === null || n === undefined ? '' : '$' + Number(n).toLocaleString('en-US');
 function ledgerHtml(d) {
   const f = d.findings; if (!f) return '';
-  const rows = f.ledger.map(r => '<tr><td>' + esc(r.change) + (r.status === 'UNRESOLVED' ? ' <b class="err">UNRESOLVED</b>' : '') +
+  const rows = f.ledger.map(r => '<tr' + (r.change === 'removed or replaced' && r.in_effect === 'expired' ? ' class="muted"' : '') + '><td>' +
+    esc(r.change) + (r.status === 'UNRESOLVED' ? ' <b class="err">UNRESOLVED</b>' : '') +
+    (r.change === 'removed or replaced' ? (r.in_effect === 'expired' ? '<br><small>already expired (FY' + r.fy_end + '); no money changes</small>' :
+      r.in_effect === 'in effect' ? '<br><b class="err">still in effect</b>' : '<br><small>years not read</small>') : '') +
     '</td><td>' + money(r.amount) + (r.kind === 'each_year' ? ' a year' : r.kind === 'ongoing' ? ' a year, ongoing' : '') +
     '</td><td>' + (r.fy_start ? 'FY' + r.fy_start + (r.fy_end && r.fy_end !== r.fy_start ? '–' + r.fy_end : r.kind === 'ongoing' ? ' on' : '') : esc(r.kind)) +
     '</td><td>' + money(r.total) + '</td><td>' + esc(r.program) + '</td><td>' + esc(r.target) + '</td><td>' + esc(r.bill_loc) +

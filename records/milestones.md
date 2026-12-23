@@ -1507,3 +1507,15 @@ No such draft exists. Espen supplied H.R. 9036, the American High-Speed Rail Act
 - The flag patterns are first drafts. On H.R. 9036 they found no deadline or report, which matches the bill.
 - The 13 rule cites are unverified until Espen or a session checks them against the Code.
 - The referral guess was measured on one bill.
+
+**Follow-up (2026-12-23): expired authorizations.** Espen asked why the ledger lists authorizations for fiscal years
+long past as "replaced".
+- Every ledger row now carries `in_effect` ("expired", "in effect" or "unknown") and `as_of`, the fiscal year the
+  analysis ran in.
+- A row is expired when its last fiscal year is before the current one. Ongoing, no-year and indefinite
+  authorizations are never expired; unread years are unknown.
+- Expired removals sort last and show greyed out in the app as "already expired; no money changes".
+- A new YAML rule, `removes-live-authorization` (severity review), flags removing an authorization that still runs
+  or whose years could not be read.
+- On H.R. 9036 all 7 removed rows are expired (last year FY2013, current FY2027), so no flag fires. This is a new
+  gate check; the gate passes 8 of 8.

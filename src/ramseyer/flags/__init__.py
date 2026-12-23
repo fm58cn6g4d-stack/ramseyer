@@ -84,6 +84,10 @@ class LedgerRow:
     bill_loc: str
     sentence: str
     reason: str = ""                # why UNRESOLVED
+    # Whether the authorization's years still run, against the fiscal year the analysis ran in (`as_of`):
+    # "expired" (its last fiscal year is before the current one), "in effect", or "unknown" (years not read).
+    in_effect: str = ""
+    as_of: int | None = None        # the current fiscal year used for in_effect
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -287,7 +291,23 @@ def _loc_for(sentence: str, traces, section: str, removed: bool = False) -> str:
     return ", ".join(dict.fromkeys(i.bill_loc for i in ins))
 
 
-def ledger(run=None, act=None, unplaced_instructions=(), freestanding=(), cite=lambda s: s) -> list[LedgerRow]:
+def fiscal_year(day=None) -> int:
+    """The federal fiscal year a date falls in: FY2027 runs from October 1, 2026 to September 30, 2027."""
+    import datetime
+    day = day or datetime.date.today()
+    return day.year + 1 if day.month >= 10 else day.year
+
+
+def _standing(row: LedgerRow, fy: int) -> str:
+    if row.status != "parsed":
+        return "unknown"
+    if row.kind in ("ongoing", "no_year", "indefinite") or row.fy_end is None:
+        return "in effect"
+    return "expired" if row.fy_end < fy else "in effect"
+
+
+def ledger(run=None, act=None, unplaced_instructions=(), freestanding=(), cite=lambda s: s,
+           today=None) -> list[LedgerRow]:
     rows: list[LedgerRow] = []
     for working, traces, source, label in (
             (getattr(run, "working", {}) or {}, getattr(run, "traces", []), "Code", cite),
@@ -309,9 +329,16 @@ def ledger(run=None, act=None, unplaced_instructions=(), freestanding=(), cite=l
     for loc, text in freestanding:
         for s in _clauses(text):
             rows += _rows(s, "new", "the bill", "bill text", loc)
-    # New authorizations first, then those the bill removes; the dry-run's order within each.
-    order = {"new or changed": 0, "new": 0, "new, not placed": 1, "removed or replaced": 2}
-    return sorted(rows, key=lambda r: order.get(r.change, 3))
+    fy = fiscal_year(today)
+    for r in rows:
+        r.in_effect, r.as_of = _standing(r, fy), fy
+    # New authorizations first, then those the bill removes that still run (or whose years were not read), and last
+    # the removed ones that had already expired: deleting those changes no money. The dry-run's order within each.
+    def order(r: LedgerRow) -> int:
+        if r.change != "removed or replaced":
+            return 1 if r.change == "new, not placed" else 0
+        return 3 if r.in_effect == "expired" else 2
+    return sorted(rows, key=order)
 
 
 def bill_ledger(parsed) -> list[LedgerRow]:
@@ -368,10 +395,10 @@ def freestanding_texts(parsed) -> list[tuple[str, str]]:
 
 
 def find(parsed, instructions, run=None, act=None, unplaced_instructions=(), rules: dict | None = None,
-         cite=lambda s: s, amended: list[str] = ()) -> Findings:
+         cite=lambda s: s, amended: list[str] = (), today=None) -> Findings:
     rules = rules if rules is not None else load_rules()
     f = Findings(rules_version=rules.get("version", 0))
-    f.ledger = ledger(run, act, unplaced_instructions, freestanding_texts(parsed), cite)
+    f.ledger = ledger(run, act, unplaced_instructions, freestanding_texts(parsed), cite, today)
     texts = new_texts(parsed, instructions)
     n = 0
     for rule in rules.get("rules") or []:
@@ -381,6 +408,18 @@ def find(parsed, instructions, run=None, act=None, unplaced_instructions=(), rul
                     n += 1
                     f.flags.append(Flag(f"{rule['id']}-{n}", rule.get("severity", "info"), rule["id"], rule["flag"],
                                         f"{rule['label']}: fiscal year {row.fy_end}", row.sentence, row.bill_loc,
+                                        row.target))
+            continue
+        if rule.get("from") == "ledger-removed":
+            # Removing an authorization whose years still run (or could not be read) takes away money; removing one
+            # that already expired does not, and is not flagged.
+            for row in f.ledger:
+                if row.change == "removed or replaced" and row.in_effect != "expired":
+                    n += 1
+                    years = (f"fiscal years {row.fy_start}-{row.fy_end}" if row.fy_end and row.fy_end != row.fy_start
+                             else f"fiscal year {row.fy_start}" if row.fy_start else "years not read")
+                    f.flags.append(Flag(f"{rule['id']}-{n}", rule.get("severity", "review"), rule["id"], rule["flag"],
+                                        f"{rule['label']} ({row.in_effect}; {years})", row.sentence, row.bill_loc,
                                         row.target))
             continue
         try:
