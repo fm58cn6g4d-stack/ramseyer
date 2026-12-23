@@ -69,12 +69,15 @@ def test_accept_counts_as_clean():
 
 @pytest.mark.parametrize("iid, d, why", [
     ("sec2.a#0", {"decision": "accept", "source_sha": "changed"}, "text has changed"),
-    ("sec2.c#0", {"decision": "accept"}, "does not need review"),      # a broken item cannot be accepted
-    ("sec2.b#0", {"decision": "reject"}, "does not need review"),
-    ("sec9.z#0", {"decision": "accept"}, "no such instruction"),
+    ("sec2.a#0", {"decision": "reject"}, "no source_sha"),             # ids are positional (review of #39)
+    ("sec2.c#0", {"decision": "accept", "source_sha": "SHA"}, "does not need review"),   # broken: cannot be accepted
+    ("sec2.b#0", {"decision": "reject", "source_sha": "SHA"}, "does not need review"),
+    ("sec9.z#0", {"decision": "accept", "source_sha": "x"}, "no such instruction"),
     ("sec2.a#0", {"decision": "maybe"}, "not an accept or reject"),
 ])
 def test_a_decision_that_does_not_fit_is_reported_never_applied(iid, d, why):
+    if d.get("source_sha") == "SHA":
+        d = dict(d, source_sha=rows(an.analyze("d.txt", DRAFT, model=False))[iid]["source_sha"])
     b = an.analyze("d.txt", DRAFT, model=False, decisions={iid: d})
     assert not b.decisions_applied and why in b.decisions_ignored[0]["reason"]
     assert an.buckets(b) == {"clean": 1, "review": 1, "broken": 1}

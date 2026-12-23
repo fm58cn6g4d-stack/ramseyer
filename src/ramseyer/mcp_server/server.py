@@ -77,6 +77,8 @@ def build(service: StatuteService | None = None) -> MCPServer:
 
 
 def main() -> None:
+    from ramseyer import config
+    config.use_local_pin()
     build().run("stdio")
 
 

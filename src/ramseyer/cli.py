@@ -18,6 +18,7 @@ app = typer.Typer(no_args_is_help=True, add_completion=False)
 @app.callback()
 def main() -> None:
     """Map draft bills onto the U.S. Code."""
+    config.use_local_pin()          # the user's own commands follow the copy of the Code this machine updated to
 
 
 @app.command()

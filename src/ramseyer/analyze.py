@@ -162,7 +162,9 @@ def analyze(name: str, data: bytes, changes: str = "accept", model: bool | None 
         rejected_rows = [dict(r, status="REJECTED", was=r["status"], review="rejected",
                               review_note=applied[r["id"]].get("note") or "",
                               detail=f"rejected in review{': ' + applied[r['id']].get('note') if applied[r['id']].get('note') else ''}; "
-                                     f"the tool read it as {r['status']}: {r['detail']}")
+                                     f"the tool read it as {r['status']}: {r['detail']}"
+                                     + (f"; this was a model's reading, so the instruction as drafted is back as "
+                                        f"{r['id'].split('~m')[0]}" if "~m" in r["id"] else ""))
                          for r in first if r["id"] in rejected]
         instructions = keep
         run = run_bill(instructions, r, r.ix)
@@ -251,7 +253,10 @@ def _check_decisions(decisions: dict, rows: list[dict]) -> tuple[dict, list[dict
             why = "not an accept or reject decision"
         elif row is None:
             why = "no such instruction in this draft"
-        elif d.get("source_sha") and d["source_sha"] != source_sha(row["source_full"]):
+        elif not d.get("source_sha"):
+            # Ids are positional: without the text's fingerprint a revised draft could get another item's decision.
+            why = "no source_sha, so it cannot be checked against the instruction's text"
+        elif d["source_sha"] != source_sha(row["source_full"]):
             why = "the instruction's text has changed since the decision"
         elif bucket(row) != "review":
             why = f"the instruction does not need review (it is {row['status']})"

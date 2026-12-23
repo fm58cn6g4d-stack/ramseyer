@@ -138,11 +138,31 @@ def test_an_updated_release_point_is_kept_on_this_machine_only(tmp_path):
     from ramseyer import config
     root = tmp_path
     (root / "ramseyer.toml").write_text((config.ROOT / "ramseyer.toml").read_text())
-    base = config.load(root)
+    base = config.load(root, local=True)
     assert base.pin_source == "ramseyer.toml"
     config.set_local_pin("119-162not155", root)
-    moved = config.load(root)
-    assert (moved.release_pin, moved.pin_source) == ("119-162not155", "var/local.toml")
+    moved = config.load(root, local=True)
+    assert (moved.release_pin, moved.pin_source, moved.repo_pin) == ("119-162not155", "var/local.toml",
+                                                                     base.release_pin)
+    # Gate and builder scripts never take the machine's pin: they measure where their baselines were (review of #39).
+    assert config.load(root, local=False).release_pin == base.release_pin
     assert config.local_path(root).parent.name == "var"          # gitignored, never committed
     config.local_path(root).unlink()
-    assert config.load(root).release_pin == base.release_pin
+    assert config.load(root, local=True).release_pin == base.release_pin
+
+
+def test_pruning_never_drops_either_pin(tmp_path, monkeypatch):
+    """The reviewer's probe on #39: ramseyer.toml at 119-134, this machine at 119-200, six later release points."""
+    from ramseyer import config, update
+    from ramseyer.data.indexer import Indexer
+    ix = Indexer(tmp_path / "s.sqlite")
+    for label in ["119-134", "119-150", "119-160", "119-170", "119-180", "119-190", "119-200"]:
+        rid = ix.db.execute("INSERT INTO release_points(label, date, source_url, source_sha256, loaded_at) "
+                            "VALUES (?,?,?,?,?)", (label, "d", "u", "h", "t")).lastrowid
+        ix.mark_complete(rid)
+    ix.db.commit()
+    cfg = SimpleNamespace(repo_pin="119-134", release_pin="119-200", keep_prior=4)
+    monkeypatch.setattr(config, "local_pin", lambda root=None: "119-200")
+    dropped = update.prune(ix, cfg, "119-200", log=lambda s: None)
+    left = [r[0] for r in ix.db.execute("SELECT label FROM release_points WHERE complete=1")]
+    assert dropped == ["119-150"] and "119-134" in left and "119-200" in left

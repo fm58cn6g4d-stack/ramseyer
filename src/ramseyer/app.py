@@ -182,6 +182,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
             resolver()
         except (SyncError, OSError) as e:
             job["error"] = str(e)
+        except Exception as e:                  # any other failure is shown too, never silent (review of #39)
+            job["error"] = f"{type(e).__name__}: {e}"
         finally:
             job["updating"] = None
 
@@ -272,7 +274,10 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                 a = analyze(name, data, changes, decisions=dec)
             except ValueError as e:
                 return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
+            drafts.pop(rid, None)
             drafts[rid] = (name, data, changes)
+            while len(drafts) > 20:                 # the 20 most recent drafts, for Accept and Reject
+                drafts.pop(next(iter(drafts)))
             write_report(a, root / rid)
             self._send(200, json.dumps(result(a, rid), ensure_ascii=False).encode(), "application/json")
 
@@ -284,7 +289,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
             except (ValueError, KeyError, TypeError):
                 return self._send(400, json.dumps({"error": "bad request"}).encode(), "application/json")
             if not rid.isalnum() or rid not in drafts:
-                return self._send(400, json.dumps({"error": "analyze the draft again first (the app was restarted)"}
+                return self._send(400, json.dumps({"error": "analyze the draft again first (the app was restarted, "
+                                                           "or the draft is not among the last 20 analyzed)"}
                                                   ).encode(), "application/json")
             name, data, changes = drafts[rid]
             dpath = root / rid / "decisions.json"

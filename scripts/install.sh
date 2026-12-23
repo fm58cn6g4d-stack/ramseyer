@@ -88,7 +88,7 @@ else
 fi
 
 if [ "$WEEKLY" = 1 ]; then
-  line="17 6 * * 1 cd '$HERE' && .venv/bin/ramseyer sync --release current --update-pin >> var/weekly-sync.log 2>&1"
+  line="17 6 * * 1 cd $(printf '%q' "$HERE") && .venv/bin/ramseyer sync --release current --update-pin >> var/weekly-sync.log 2>&1"
   ( crontab -l 2>/dev/null | grep -v 'ramseyer sync --release current' ; echo "$line" ) | crontab -
   echo "Weekly update scheduled (Mondays 6:17 am): $line"
 fi

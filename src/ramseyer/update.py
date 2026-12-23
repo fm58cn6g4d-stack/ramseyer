@@ -74,9 +74,17 @@ def sync_release(release: str | None = None, force: bool = False, update_pin: bo
     if update_pin:
         config.set_local_pin(rp.label)
         log(f"this machine now uses {rp.label} (var/local.toml)")
-    keep = {config.load().release_pin}
+    prune(ix, cfg, rp.label, log)
+    log(f"indexed {rp.label} into {cfg.index_path}")
+    return rp.label
+
+
+def prune(ix, cfg, just_indexed: str, log=print) -> list[str]:
+    """Drop complete release points beyond cfg.keep_prior, newest kept first. Never dropped: ramseyer.toml's pin (the
+    gates and baselines), this machine's own pin, and the one just indexed (review of #39). Returns those dropped."""
+    keep = {cfg.repo_pin or cfg.release_pin, cfg.release_pin, config.local_pin() or just_indexed, just_indexed}
     prior = ix.db.execute("SELECT id, label FROM release_points WHERE complete=1 ORDER BY id DESC").fetchall()
-    kept = 0
+    kept, dropped = 0, []
     for old_id, label in prior:
         if label in keep:
             continue
@@ -84,8 +92,8 @@ def sync_release(release: str | None = None, force: bool = False, update_pin: bo
         if kept > cfg.keep_prior:
             log(f"dropping release point {label} (keep_prior={cfg.keep_prior})")
             ix.drop_release_point(old_id)
-    log(f"indexed {rp.label} into {cfg.index_path}")
-    return rp.label
+            dropped.append(label)
+    return dropped
 
 
 def check(refresh: bool = False) -> dict:

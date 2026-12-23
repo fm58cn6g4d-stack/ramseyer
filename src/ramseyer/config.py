@@ -38,6 +38,7 @@ class Config:
     index_path: Path
     keep_prior: int
     pin_source: str = "ramseyer.toml"     # or "var/local.toml" once the app or `sync --update-pin` moved it
+    repo_pin: str = ""                     # ramseyer.toml's pin, whatever this process uses (never pruned)
 
     @property
     def user_agent(self) -> str:
@@ -57,18 +58,37 @@ def set_local_pin(label: str, root: Path = ROOT) -> None:
                  f'# ramseyer.toml.\n[release]\npin = "{label}"\n')
 
 
-def load(root: Path = ROOT) -> Config:
+_USE_LOCAL = False
+
+
+def use_local_pin(on: bool = True) -> None:
+    """Let this process use the machine's own pin (var/local.toml). Only the `ramseyer` command and the MCP server
+    turn this on, for the user's own analyses. Gate and builder scripts never do, so they always measure at
+    ramseyer.toml's pin, the release point their baselines were measured at (review of #39)."""
+    global _USE_LOCAL
+    _USE_LOCAL = on
+
+
+def local_pin(root: Path = ROOT) -> str | None:
+    lp = local_path(root)
+    if not lp.exists():
+        return None
+    return tomllib.loads(lp.read_text()).get("release", {}).get("pin") or None
+
+
+def load(root: Path = ROOT, local: bool | None = None) -> Config:
     raw = tomllib.loads((root / "ramseyer.toml").read_text())
     env = {**_load_dotenv(root / ".env"), **os.environ}
     pin, source = raw["release"]["pin"], "ramseyer.toml"
     lp = local_path(root)
-    if lp.exists():
+    if (_USE_LOCAL if local is None else local) and lp.exists():
         local = tomllib.loads(lp.read_text()).get("release", {}).get("pin")
         if local:
             pin, source = local, "var/local.toml"
     return Config(
         release_pin=pin,
         pin_source=source,
+        repo_pin=raw["release"]["pin"],
         olrc_base=raw["sources"]["olrc_base"],
         govinfo_bulk=raw["sources"]["govinfo_bulk"],
         govinfo_api=raw["sources"].get("govinfo_api", "https://api.govinfo.gov/"),

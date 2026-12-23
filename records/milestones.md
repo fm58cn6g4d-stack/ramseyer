@@ -1623,6 +1623,8 @@ What is new (docs/11-packaging.md):
   the instruction's text (sha256, first 16 hex characters). A decision applies only to an item that needs review and
   whose text is unchanged. Any other decision is listed as not applied, with the reason, and never used:
   - an unknown id;
+  - a decision without a `source_sha` (ids are positional, so such a decision could land on another instruction in
+    a revised draft; review of #39);
   - changed text;
   - an item that does not need review;
   - a value other than accept or reject.
@@ -1648,9 +1650,11 @@ What is new (docs/11-packaging.md):
     minutes, while the app keeps working, then switches to it.
 - **Keeping current.** `ramseyer sync --release current --update-pin` indexes the newest release point and records
   it in `var/local.toml`, a per-machine setting that is never committed. The repository's pin in ramseyer.toml is
-  unchanged: the gates and baselines stay on 119-134. A machine with a local.toml runs its gates against its own
-  pin, and run.log says which pin was used. `sync` now skips a release point that is already indexed (`--force`
-  re-indexes it), and never prunes the pinned one.
+  unchanged. Only the `ramseyer` command and the MCP server use the machine's pin. The gate and builder scripts
+  always read ramseyer.toml's, so on an updated machine they still measure at 119-134, where their baselines were
+  measured (review of #39). run.log says which pin an analysis used. `sync` now skips a release point that is
+  already indexed (`--force` re-indexes it). Pruning never drops ramseyer.toml's pin, this machine's pin or the
+  release point just indexed. Before the review fix, two or three weekly updates would have deleted 119-134.
 - **The MCP tool `analyze_draft`** (in `ramseyer serve-mcp`): it takes a draft file path on this machine and runs
   the full pipeline. No model is called. It writes the report folder and returns the buckets, each item that needs
   review or is broken (with its source text and reason), and the folder's path.
@@ -1684,7 +1688,7 @@ there:
 
 The gate was run twice, with the same 10 of 10 PASS. The full run (`--full`) installs from nothing, including
 downloading and indexing the Code (119-134), in 224 s. The default run reuses this machine's index (7 s install).
-Unit tests: 544
+Unit tests: 546
 pass. Among them, `tests/unit/test_review.py` (buckets, accept, reject, five kinds of decision that are not applied,
 the report folder's files, the decisions-file round trip, a decision in force shown as chosen, and analyze_draft) and new cases in
 `tests/unit/test_app.py` (`/decide`, the update reminder, release-point ordering, and the local pin).
