@@ -52,8 +52,11 @@ class Resolver:
 
     def title_act(self, act: str | None) -> tuple[str, str] | None:
         """(title, evidence) when a named Act is a whole Code title, e.g. "the Internal Revenue Code of 1986" is title
-        26. Read from the index, never from memory: the Act's name less " of <year>" must be the title's heading, and
-        the title's own notes must use the full name. Section N of the Act is then section N of the title."""
+        26. Read from the index, never from memory. The Act's name less " of <year>" must be the title's heading, and
+        the title's own notes must name it as the title: the latest "<heading> of <year>" that the notes say "may be
+        cited as" or "redesignated", or a name the notes say was redesignated as that one. A name the notes only
+        mention (the 1939 Code, compared with this one) is not the title. Section N of the Act is section N of the
+        title."""
         if not act:
             return None
         name = norm_name(act)
@@ -66,14 +69,24 @@ class Resolver:
                     head = self.ix.db.execute("SELECT heading FROM nodes WHERE id=?", (node_id,)).fetchone()
                     if not head or norm_name(head[0] or "") != m.group(1):
                         continue
-                    used = self.ix.db.execute("SELECT 1 FROM notes WHERE section_id=? AND lower(text) LIKE ? LIMIT 1",
-                                              (node_id, f"%{name}%")).fetchone()
-                    if used:
+                    if m.group(2) in self._title_years(node_id, m.group(1)):
                         self._title_acts[name] = title
                         break
         title = self._title_acts[name]
-        return (title, f"'{act}' is title {title} of the Code: its heading, and the title's notes use the name") \
-            if title else None
+        return (title, f"'{act}' is title {title} of the Code: its heading, and the title's notes give it as the "
+                       f"title's name") if title else None
+
+    def _title_years(self, node_id: str, head: str) -> set[str]:
+        """Years Y for which the title's notes give "<head> of Y" as this title's name (see title_act)."""
+        text = " ".join(norm_name(t or "") for (t,) in self.ix.db.execute(
+            "SELECT text FROM notes WHERE section_id=?", (node_id,)))
+        h = re.escape(head)
+        named = re.findall(rf"(?:may be cited as|redesignated(?: as)?) (?:the )?[\"'“‘]?{h} of (\d{{4}})", text)
+        if not named:
+            return set()
+        current = max(named)
+        earlier = re.findall(rf"{h} of (\d{{4}}),? \(?redesignated(?: as)? (?:the )?[\"'“‘]?{h} of {current}", text)
+        return {current, *earlier}
 
     # ---- helpers -------------------------------------------------------------------
     def _section_node(self, title: str, section: str):
@@ -131,6 +144,14 @@ class Resolver:
         if target.kind == "usc":
             return self._usc(target)
         if target.kind == "act" and target.section and not target.public_law and (ta := self.title_act(target.act)):
+            paren = parse_parenthetical(target.usc_parenthetical)
+            if paren.title and paren.section and not paren.preceding and \
+                    (paren.title, paren.section) != (ta[0], target.section):
+                # The drafter's own parenthetical names another place: a reader must see both (review of #38).
+                return self._fail("UNKNOWN", f"{target.cite_raw} is {ta[0]} U.S.C. {target.section}, but the drafted "
+                                  f"parenthetical says {paren.title} U.S.C. {paren.section}",
+                                  candidates=[f"{ta[0]} U.S.C. {target.section}",
+                                              f"{paren.title} U.S.C. {paren.section}"], evidence=[ta[1]])
             res = self._usc(target.model_copy(update={"kind": "usc", "title": ta[0]}))
             res.evidence = [ta[1]] + list(res.evidence)
             return res
