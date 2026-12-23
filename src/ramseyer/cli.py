@@ -22,49 +22,18 @@ def main() -> None:
 
 @app.command()
 def sync(force: bool = typer.Option(False, help="Rebuild the release point even if already indexed."),
-         release: str = typer.Option(None, help="Release point to index (default: the pin in ramseyer.toml; "
-                                               "'current' for OLRC's newest).")) -> None:
+         release: str = typer.Option(None, help="Release point to index (default: the one this machine uses; "
+                                               "'current' for OLRC's newest)."),
+         update_pin: bool = typer.Option(False, help="Use the release point indexed from now on (var/local.toml).")
+         ) -> None:
     """Fetch an OLRC release point and index every title: the pinned one by default, from OLRC's archive of prior
-    release points when it is no longer current."""
-    cfg = config.load()
-    f = Fetcher(cfg)
-    page_url = urljoin(cfg.olrc_base, "download.html")
-    rp = olrc.parse_release_point(f.get(page_url, refresh=True).text(), page_url)
-    want = rp.label if release == "current" else (release or cfg.release_pin)
-    if rp.label != want:
-        prior_url = urljoin(cfg.olrc_base, "priorreleasepoints.html")
-        page = olrc.prior_page(f.get(prior_url, refresh=True).text(), prior_url, want)
-        if page is None:
-            raise typer.Exit(f"release point {want} is neither current ({rp.label}) nor listed among OLRC's prior "
-                             "release points")
-        rp = olrc.parse_release_point(f.get(page).text(), page)
-        if rp.label != want:
-            raise typer.Exit(f"OLRC's page for {want} describes {rp.label}; nothing indexed")
-        typer.echo(f"note: OLRC is now past {want}; indexing it from the prior release points")
-    if rp.label != cfg.release_pin:
-        typer.echo(f"note: ramseyer.toml pins {cfg.release_pin}; indexing {rp.label}. Update the pin to use it.")
-    typer.echo(f"release point {rp.label} ({rp.date}); downloading {rp.xml_all}")
-    zip_resp = f.get(rp.xml_all)
-    if zip_resp.status != 200:
-        raise typer.Exit(f"download failed: HTTP {zip_resp.status}")
-    ix = Indexer(cfg.index_path)
-    if force:
-        row = ix.db.execute("SELECT id FROM release_points WHERE label=?", (rp.label,)).fetchone()
-        if row:
-            ix.drop_release_point(row[0])
-    rp_id = ix.load_release_point(zip_resp.path, rp.label, rp.date, rp.xml_all, rp.currency, log=typer.echo)
-    xhtml_url = rp.xml_all.replace("/xml_uscAll@", "/htm_uscAll@")
-    x_resp = f.get(xhtml_url)
-    if x_resp.status != 200:
-        raise typer.Exit(f"XHTML edition download failed: HTTP {x_resp.status}")
-    counts = ix.cross_check_xhtml(rp_id, x_resp.path)
-    typer.echo("XHTML cross-check: " + ", ".join(f"{k} {v:,}" for k, v in counts.items()))
-    ix.mark_complete(rp_id)
-    prior = ix.db.execute("SELECT id, label FROM release_points WHERE complete=1 ORDER BY id DESC").fetchall()
-    for old_id, label in prior[1 + cfg.keep_prior:]:
-        typer.echo(f"dropping release point {label} (keep_prior={cfg.keep_prior})")
-        ix.drop_release_point(old_id)
-    typer.echo(f"indexed {rp.label} into {cfg.index_path}")
+    release points when it is no longer current. `--release current --update-pin` keeps this machine current
+    (what the app's Update button and a weekly scheduled run do)."""
+    from ramseyer.update import SyncError, sync_release
+    try:
+        sync_release(release, force, update_pin, log=typer.echo)
+    except SyncError as e:
+        raise typer.Exit(str(e))
 
 
 @app.command()
@@ -135,19 +104,30 @@ def analyze(draft: str = typer.Argument(..., help="Path to a Word (.docx), .txt 
             changes: str = typer.Option("accept", help="Word tracked changes: accept (default) or reject."),
             model: bool = typer.Option(None, "--model/--no-model",
                                        help="Model fallback for instructions the code cannot read (M11). Default: "
-                                            "ramseyer.toml [models] enabled, which is off.")) -> None:
-    """Analyze a draft and write its report folder: the comparative print (HTML and Word) and the instruction list.
-    Drafts stay local unless the model fallback is on and you confirm sending the unreadable instructions."""
+                                            "ramseyer.toml [models] enabled, which is off."),
+            decisions: str = typer.Option(None, help="Apply your review decisions (decisions.json, written by "
+                                                     "summary.html or the app).")) -> None:
+    """Analyze a draft and write its report folder: summary.html (Clean, Needs review, Broken), the comparative
+    print (HTML and Word), the ripple graph, the ledger and flags, ir.json and run.log. Drafts stay local unless
+    the model fallback is on and you confirm sending the unreadable instructions."""
     from pathlib import Path
 
-    from ramseyer.analyze import analyze as run, write_report
+    from ramseyer.analyze import analyze as run, buckets, load_decisions, write_report
     path = Path(draft)
-    a = run(path.name, path.read_bytes(), changes, model=model, confirm=lambda msg: typer.confirm(msg, default=False))
+    dec = load_decisions(Path(decisions)) if decisions else None
+    a = run(path.name, path.read_bytes(), changes, model=model, confirm=lambda msg: typer.confirm(msg, default=False),
+            decisions=dec)
     if a.draft:
         typer.echo(_draft_line(a.draft))
     for f in write_report(a, Path(out)):
         typer.echo(f"  {f}")
     typer.echo(", ".join(f"{v} {k}" for k, v in sorted(a.counts.items())) + f" (release point {a.release_point})")
+    b = buckets(a)
+    typer.echo(f"clean {b['clean']}, needs review {b['review']}, broken {b['broken']}; open "
+               f"{Path(out) / 'summary.html'}")
+    if dec is not None:
+        typer.echo(f"review decisions: {len(a.decisions_applied)} applied, {len(a.decisions_ignored)} not applied"
+                   + "".join(f"\n  not applied: {d['id']}: {d['reason']}" for d in a.decisions_ignored))
     if a.fallback is not None and a.fallback.items:
         m = a.fallback.metrics
         typer.echo(f"model fallback: {m['residue']} residue item(s); " + (a.fallback.off_reason or

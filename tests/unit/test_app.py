@@ -15,7 +15,12 @@ def test_the_app_analyzes_a_draft_and_serves_its_report(tmp_path, monkeypatch):
                                 docx=b"PK", instructions=[{"id": "s#0", "status": "CLEAN", "target": "t",
                                                            "source": "s", "detail": ""}])
     monkeypatch.setattr(analyze_mod, "resolver", lambda: SimpleNamespace(ix=SimpleNamespace(release_point="1-1")))
-    monkeypatch.setattr(analyze_mod, "analyze", lambda name, data, changes="accept": fake)
+    calls = []
+
+    def fake_analyze(name, data, changes="accept", decisions=None):
+        calls.append(decisions)
+        return fake
+    monkeypatch.setattr(analyze_mod, "analyze", fake_analyze)
     server = make_server(0, tmp_path)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
@@ -39,6 +44,25 @@ def test_the_app_analyzes_a_draft_and_serves_its_report(tmp_path, monkeypatch):
                                      headers={"X-Token": token, "Origin": base})
         rejected = json.loads(urllib.request.urlopen(req).read())
         assert rejected["id"] != body["id"] and (rejected["id"][-1], body["id"][-1]) == ("r", "a")
+        # A review decision applies at once: saved beside the report, and the draft re-run with it (M12).
+        req = urllib.request.Request(base + "/decide", method="POST", headers={"X-Token": token, "Origin": base},
+                                     data=json.dumps({"rid": body["id"], "id": "s#0", "decision": "reject",
+                                                      "source_sha": "abc", "note": "not meant"}).encode())
+        json.loads(urllib.request.urlopen(req).read())
+        saved = json.loads((tmp_path / body["id"] / "decisions.json").read_text())
+        assert saved["decisions"]["s#0"] == {"decision": "reject", "source_sha": "abc", "note": "not meant"}
+        assert calls[-1] == saved["decisions"]
+        # Analyzing the same draft again applies the saved decisions.
+        req = urllib.request.Request(base + "/analyze?name=d.txt", data=b"x", method="POST",
+                                     headers={"X-Token": token, "Origin": base})
+        urllib.request.urlopen(req).read()
+        assert calls[-1] == saved["decisions"]
+        try:
+            urllib.request.urlopen(urllib.request.Request(base + "/decide", method="POST", data=b"{}",
+                                                          headers={"X-Token": "wrong", "Origin": base}))
+            raise AssertionError("decided without the page's token")
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
         try:
             urllib.request.urlopen(f"{base}/report/{body['id']}/run.json")
             raise AssertionError("served a file outside the print")
@@ -85,3 +109,40 @@ def test_a_rebound_domain_or_another_origin_is_refused(tmp_path, monkeypatch):
         assert status == 403                                    # no Origin at all
     finally:
         server.shutdown()
+
+
+def test_the_app_reminds_when_a_newer_copy_of_the_code_is_out(tmp_path, monkeypatch):
+    import ramseyer.update as update_mod
+    monkeypatch.setattr(analyze_mod, "resolver", lambda: SimpleNamespace(ix=SimpleNamespace(release_point="1-1")))
+    monkeypatch.setattr(update_mod, "check", lambda: {"pinned": "1-1", "current": "1-5", "current_date": "d",
+                                                      "newer": True, "error": None})
+    server = make_server(0, tmp_path)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        token = urllib.request.urlopen(base + "/").read().decode().split('const TOKEN = "')[1].split('"')[0]
+        st = json.loads(urllib.request.urlopen(urllib.request.Request(base + "/status",
+                                                                      headers={"X-Token": token})).read())
+        assert st["newer"] and st["current"] == "1-5" and st["release_point"] == "1-1" and not st["updating"]
+    finally:
+        server.shutdown()
+
+
+def test_release_point_labels_compare_by_law_number():
+    from ramseyer.update import newer
+    assert newer("119-162not155", "119-134") and newer("119-162", "119-162not155")
+    assert not newer("119-134", "119-134") and not newer("119-99", "119-134") and not newer("garbled", "119-134")
+
+
+def test_an_updated_release_point_is_kept_on_this_machine_only(tmp_path):
+    from ramseyer import config
+    root = tmp_path
+    (root / "ramseyer.toml").write_text((config.ROOT / "ramseyer.toml").read_text())
+    base = config.load(root)
+    assert base.pin_source == "ramseyer.toml"
+    config.set_local_pin("119-162not155", root)
+    moved = config.load(root)
+    assert (moved.release_pin, moved.pin_source) == ("119-162not155", "var/local.toml")
+    assert config.local_path(root).parent.name == "var"          # gitignored, never committed
+    config.local_path(root).unlink()
+    assert config.load(root).release_pin == base.release_pin

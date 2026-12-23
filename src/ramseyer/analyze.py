@@ -32,6 +32,10 @@ class Analysis:
     ripple_html: str = ""           # the ripple graph of the Code sections the draft changes (M9)
     findings: object = None         # the authorization ledger and flags (M10), ramseyer.flags.Findings
     fallback: object = None         # the model fallback's outcomes (M11), ramseyer.fallback.FallbackResult
+    decisions_applied: dict | None = None    # review decisions applied, by instruction id (M12)
+    decisions_ignored: list | None = None    # review decisions not applied, with the reason (M12)
+    parsed: object = None           # the parse (ParsedBill), for ir.json
+    timings: dict | None = None     # seconds per stage, for run.log
 
 
 def draft_text(name: str, data: bytes, changes: str = "accept") -> str:
@@ -83,20 +87,49 @@ def resolver():
     return _resolver
 
 
+CLEAN_STATUSES = {"CLEAN", "NOT_APPLICABLE"}
+REVIEW_STATUSES = {"WARN", "AMBIGUOUS", "ALREADY_EXECUTED", "STALE_BASELINE"}
+
+
+def bucket(row: dict) -> str:
+    """Clean, review or broken (docs/11-packaging.md, summary.html). A model's reading always needs review; a reading
+    the reviewer accepted is clean; one they rejected is broken (it is not in the print)."""
+    if row.get("review") == "rejected":
+        return "broken"
+    st = row["status"].removeprefix("ACT:")
+    model_read = (row.get("model") or {}).get("outcome") in ("VERIFIED", "SUGGESTED")
+    if st in REVIEW_STATUSES or (model_read and st in CLEAN_STATUSES):
+        return "clean" if row.get("review") == "accepted" else "review"
+    return "clean" if st in CLEAN_STATUSES else "broken"
+
+
+def source_sha(text: str) -> str:
+    return hashlib.sha256(text.strip().encode()).hexdigest()[:16]
+
+
 def analyze(name: str, data: bytes, changes: str = "accept", model: bool | None = None, confirm=None,
-            proposer=None) -> Analysis:
+            proposer=None, decisions: dict | None = None) -> Analysis:
     """`model`: None follows ramseyer.toml [models] enabled (off unless set); False never calls a model; True turns
     the fallback on. A model is called only for residue and only after `confirm` (asked once per session) says
-    yes; drafts are unpublished."""
+    yes; drafts are unpublished.
+
+    `decisions` (decisions.json, M12): instruction id -> {"decision": "accept"|"reject", "source_sha", "note"}. Only
+    an item that needs review takes a decision, and only while its instruction's text is unchanged (`source_sha`);
+    any other decision is reported, never applied. A rejected instruction is left out of the print and listed with
+    the reason; an accepted one counts as clean."""
     from importlib.metadata import PackageNotFoundError, version
 
     from ramseyer.dryrun.predict import run_bill
     from ramseyer.parse import parse_text
+    t0 = time.time()
+    timings: dict[str, float] = {}
     text, draft = read_draft(name, data, changes)
     r = resolver()
     parsed = parse_text(text)
     instructions = parsed.instructions
+    timings["parse"] = round(time.time() - t0, 2)
     run = run_bill(instructions, r, r.ix)
+    timings["dry_run"] = round(time.time() - t0 - timings["parse"], 2)
     fb = None
     if model is not False:
         from ramseyer import fallback
@@ -111,6 +144,30 @@ def analyze(name: str, data: bytes, changes: str = "accept", model: bool | None 
             instructions = fb.instructions
             run = run_bill(instructions, r, r.ix)
             fallback.mark(run, fb)
+    first = _rows(instructions, run, fb)
+    applied, ignored = _check_decisions(decisions or {}, first)
+    rejected = {k for k, d in applied.items() if d["decision"] == "reject"}
+    rejected_rows = []
+    if rejected:
+        keep = []
+        for ins in instructions:
+            if ins.id not in rejected:
+                keep.append(ins)
+        # Rejecting a model's reading brings back the instruction as drafted, still unread (M11).
+        back = {i.split("~m")[0] for i in rejected if "~m" in i}
+        restored = [i for i in parsed.instructions if i.id in back]
+        keep = [i for i in keep if not ("~m" in i.id and i.id.split("~m")[0] in back)]
+        order = {i.id: k for k, i in enumerate(parsed.instructions)}
+        keep = sorted(keep + restored, key=lambda i: (order.get(i.id.split("~m")[0], 1e9), i.id))
+        rejected_rows = [dict(r, status="REJECTED", was=r["status"], review="rejected",
+                              review_note=applied[r["id"]].get("note") or "",
+                              detail=f"rejected in review{': ' + applied[r['id']].get('note') if applied[r['id']].get('note') else ''}; "
+                                     f"the tool read it as {r['status']}: {r['detail']}")
+                         for r in first if r["id"] in rejected]
+        instructions = keep
+        run = run_bill(instructions, r, r.ix)
+        if fb is not None:
+            fallback.mark(run, fb)
     try:
         ver = version("ramseyer")
     except PackageNotFoundError:
@@ -119,25 +176,22 @@ def analyze(name: str, data: bytes, changes: str = "accept", model: bool | None 
     shown = Path(name).name + (f" (tracked changes {draft['tracked_changes']}ed)" if draft else "")
     meta = dict(title=shown, release_point=r.ix.release_point, input_hash=hashlib.sha256(data).hexdigest(),
                 generated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), version=ver)
-    status = {}
-    for tr in run.traces:
-        if tr.result is not None:
-            prev = status.get(tr.instruction.id)
-            status[tr.instruction.id] = tr.result.status if prev in (None, "CLEAN") else prev
-    rows = [{"id": i.id, "status": status.get(i.id, "UNPARSED" if i.op == "UNPARSED" else "NOT_EXECUTED"),
-             "target": i.target.cite_raw, "source": i.source_text.strip()[:400],
-             "detail": next((tr.result.detail for tr in run.traces if tr.instruction.id == i.id and tr.result), "")
-             or i.reason or ""} for i in instructions]
-    if fb is not None:
-        notes = {o.item_id: o for o in fb.outcomes}
-        for row in rows:
-            o = notes.get(row["id"]) or notes.get(row["id"].split("~m")[0])
-            if o is not None:
-                row["model"] = {"outcome": o.outcome, "detail": o.detail, "model": o.model}
+    rows = _rows(instructions, run, fb)
+    status = {row["id"]: row["status"] for row in rows}
+    for row in rows:
+        d = applied.get(row["id"])
+        if d and d["decision"] == "accept":
+            row["review"] = "accepted"
+            if d.get("note"):
+                row["review_note"] = d["note"]
     act = act_side(instructions, status, r)
     if act is not None:
         act.notes.update(note_places(run, act))
+    rows += rejected_rows
     unplaced = place(rows, run, act)
+    for row in rows:
+        row["bucket"] = bucket(row)
+        row["source_sha"] = source_sha(row["source_full"])
     counts: dict[str, int] = {}
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
@@ -148,11 +202,71 @@ def analyze(name: str, data: bytes, changes: str = "accept", model: bool | None 
     findings = flagmod.find(parsed, instructions, run, act,
                             [by_id[row["id"]] for row in rows if row.get("placed") == "none" and row["id"] in by_id],
                             cite=_cite, amended=amended_sections(run))
+    for row in rows:
+        row.pop("source_full", None)
     return Analysis(counts=counts, instructions=rows, run=run, act=act, draft=draft, ripple_html=ripple,
-                    findings=findings, fallback=fb,
+                    findings=findings, fallback=fb, decisions_applied=applied, decisions_ignored=ignored,
+                    parsed=parsed, timings=dict(timings, total=round(time.time() - t0, 2)),
                     committee_html=print_html.report(run, style="committee", **meta, **extra),
                     working_html=print_html.report(run, style="working", **meta, **extra),
                     docx=print_word.document(run, style="committee", **meta, **extra), **meta)
+
+
+def _rows(instructions, run, fb) -> list[dict]:
+    """One row per instruction: its worst status over every section it reached, and the model's note if any."""
+    status: dict[str, str] = {}
+    for tr in run.traces:
+        if tr.result is not None:
+            prev = status.get(tr.instruction.id)
+            status[tr.instruction.id] = tr.result.status if prev in (None, "CLEAN") else prev
+    rows = [{"id": i.id, "status": status.get(i.id, "UNPARSED" if i.op == "UNPARSED" else "NOT_EXECUTED"),
+             "target": i.target.cite_raw, "source": i.source_text.strip()[:400], "source_full": i.source_text,
+             "detail": next((tr.result.detail for tr in run.traces if tr.instruction.id == i.id and tr.result), "")
+             or i.reason or ""} for i in instructions]
+    cands: dict[str, list[str]] = {}
+    for tr in run.traces:
+        if tr.resolution is not None and tr.resolution.candidates:
+            cands.setdefault(tr.instruction.id, [c for c in tr.resolution.candidates[:6]])
+    for row in rows:
+        if row["id"] in cands:
+            row["candidates"] = cands[row["id"]]
+    if fb is not None:
+        notes = {o.item_id: o for o in fb.outcomes}
+        for row in rows:
+            o = notes.get(row["id"]) or notes.get(row["id"].split("~m")[0])
+            if o is not None:
+                row["model"] = {"outcome": o.outcome, "detail": o.detail, "model": o.model}
+    return rows
+
+
+def _check_decisions(decisions: dict, rows: list[dict]) -> tuple[dict, list[dict]]:
+    """(decisions to apply by instruction id, decisions not applied with the reason). Never guessed: a decision
+    applies only to the same instruction, unchanged, that needs review."""
+    by_id = {r["id"]: r for r in rows}
+    applied, ignored = {}, []
+    for iid, d in decisions.items():
+        row = by_id.get(iid)
+        why = None
+        if not isinstance(d, dict) or d.get("decision") not in ("accept", "reject"):
+            why = "not an accept or reject decision"
+        elif row is None:
+            why = "no such instruction in this draft"
+        elif d.get("source_sha") and d["source_sha"] != source_sha(row["source_full"]):
+            why = "the instruction's text has changed since the decision"
+        elif bucket(row) != "review":
+            why = f"the instruction does not need review (it is {row['status']})"
+        if why:
+            ignored.append({"id": iid, "decision": d.get("decision") if isinstance(d, dict) else None,
+                            "reason": why})
+        else:
+            applied[iid] = d
+    return applied, ignored
+
+
+def load_decisions(path: Path) -> dict:
+    """decisions.json -> instruction id -> decision. Accepts the file the app or summary.html writes."""
+    raw = json.loads(path.read_text())
+    return raw.get("decisions", raw) if isinstance(raw, dict) else {}
 
 
 def note_places(run, act) -> dict[str, str]:
@@ -284,12 +398,90 @@ def write_report(a: Analysis, out: Path) -> list[Path]:
         files["ledger.csv"] = buf.getvalue()
     for name, body in files.items():
         (out / name).write_text(body, encoding="utf-8")
+    from ramseyer import summary
+    files["summary.html"] = summary.page(a)
+    files["run.log"] = run_log(a)
+    if a.parsed is not None:
+        ir = json.loads(a.parsed.model_dump_json())
+        ir["release_point"] = a.release_point
+        ir["input_hash"] = a.input_hash
+        ir["statuses"] = {r["id"]: {k: r.get(k) for k in ("status", "bucket", "placed", "review", "detail")}
+                          for r in a.instructions}
+        files["ir.json"] = json.dumps(ir, indent=1, ensure_ascii=False)
+    if a.decisions_applied or a.decisions_ignored:
+        files["decisions-applied.json"] = json.dumps({"applied": a.decisions_applied, "ignored":
+                                                      a.decisions_ignored}, indent=1, ensure_ascii=False)
+    for name, body in files.items():
+        if name in ("summary.html", "run.log", "ir.json", "decisions-applied.json"):
+            (out / name).write_text(body, encoding="utf-8")
     (out / "comparative.docx").write_bytes(a.docx)
     (out / "instructions.json").write_text(json.dumps(a.instructions, indent=1, ensure_ascii=False))
     (out / "run.json").write_text(json.dumps({"title": a.title, "release_point": a.release_point,
                                               "input_hash": a.input_hash, "generated": a.generated,
-                                              "counts": a.counts, "draft": a.draft,
+                                              "counts": a.counts, "buckets": buckets(a), "draft": a.draft,
+                                              "version": a.version, "release_source": config.load().pin_source,
                                               "model_fallback": a.fallback.metrics if a.fallback else None,
                                               "model_fallback_off": a.fallback.off_reason if a.fallback else None},
                                              indent=1))
     return sorted(out.iterdir())
+
+
+def buckets(a: Analysis) -> dict[str, int]:
+    out = {"clean": 0, "review": 0, "broken": 0}
+    for r in a.instructions:
+        out[r.get("bucket", bucket(r))] += 1
+    return out
+
+
+def run_log(a: Analysis) -> str:
+    """run.log (docs/11-packaging.md): versions, timings, model calls and costs, so any run can be reproduced."""
+    import platform
+    import sys
+    lines = [f"ramseyer {a.version}", f"python {sys.version.split()[0]} on {platform.platform()}",
+             f"generated {a.generated}", f"draft {a.title}", f"input sha256 {a.input_hash}",
+             f"release point {a.release_point} ({config.load().pin_source})"]
+    if a.draft:
+        lines.append(f"word draft: tracked changes {a.draft.get('tracked_changes')}ed")
+    lines.append("timings (s): " + ", ".join(f"{k} {v}" for k, v in (a.timings or {}).items()))
+    b = buckets(a)
+    lines.append(f"instructions {len(a.instructions)}: clean {b['clean']}, needs review {b['review']}, "
+                 f"broken {b['broken']}")
+    lines.append("statuses: " + ", ".join(f"{k} {v}" for k, v in sorted(a.counts.items())))
+    fb = a.fallback
+    if fb is None:
+        lines.append("model fallback: not run (--no-model)")
+    elif fb.off_reason:
+        lines.append(f"model fallback: no model called ({fb.off_reason})")
+    else:
+        m = fb.metrics
+        lines.append(f"model fallback: {m.get('calls', 0)} call(s), {m.get('tokens', 0)} tokens, "
+                     f"${m.get('dollars', 0)}; verified {m.get('verified', 0)}, suggested {m.get('suggested', 0)}, "
+                     f"needs a person {m.get('needs_human', 0)}, from cache {m.get('cached', 0)}")
+    if a.decisions_applied or a.decisions_ignored:
+        lines.append(f"review decisions: {len(a.decisions_applied or {})} applied, "
+                     f"{len(a.decisions_ignored or [])} not applied")
+        for d in a.decisions_ignored or []:
+            lines.append(f"  not applied: {d['id']} ({d.get('decision')}): {d['reason']}")
+    return "\n".join(lines) + "\n"
+
+
+def analyze_path(path: str, out: str | None = None, decisions: str | None = None, limit: int = 50) -> dict:
+    """Run the pipeline on a draft file on this machine and write its report folder (the MCP `analyze_draft` tool).
+    No model is called. Returns the buckets, the items that need review or are broken (with source text and the
+    reason), and where the report folder is."""
+    p = Path(path).expanduser()
+    if not p.is_file():
+        return {"error": "not_found", "message": f"no such file: {p}"}
+    try:
+        a = analyze(p.name, p.read_bytes(), model=False,
+                    decisions=load_decisions(Path(decisions).expanduser()) if decisions else None)
+    except ValueError as e:
+        return {"error": "unreadable", "message": str(e)}
+    folder = Path(out).expanduser() if out else config.load().var / "reports" / a.input_hash[:15]
+    files = write_report(a, folder)
+    keep = ("id", "status", "target", "source", "detail", "candidates", "review")
+    pick = lambda b: [{k: r[k] for k in keep if k in r} for r in a.instructions if r.get("bucket") == b][:limit]
+    return {"release_point": a.release_point, "input_hash": a.input_hash, "buckets": buckets(a), "counts": a.counts,
+            "needs_review": pick("review"), "broken": pick("broken"), "report_folder": str(folder),
+            "files": [f.name for f in files], "summary": str(folder / "summary.html"),
+            "decisions_not_applied": a.decisions_ignored or []}
