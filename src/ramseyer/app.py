@@ -45,10 +45,11 @@ uploaded. Code checked against release point __RP__.</div>
 <button id="go" disabled>Analyze</button> <span class="muted" id="state"></span>
 <div id="results" hidden>
 <div class="tabs"><button data-p="sum" class="on">Summary</button><button data-p="committee">Comparative print
-</button><button data-p="working">Working redline</button></div>
+</button><button data-p="working">Working redline</button><button data-p="ripple">Ripple graph</button></div>
 <div class="panel on" id="p-sum"></div>
 <div class="panel" id="p-committee"><iframe id="f-committee" title="Comparative print"></iframe></div>
 <div class="panel" id="p-working"><iframe id="f-working" title="Working redline"></iframe></div>
+<div class="panel" id="p-ripple"><iframe id="f-ripple" title="Ripple graph"></iframe></div>
 </div></main><script>
 const TOKEN = "__TOKEN__";
 let chosen = null;
@@ -73,6 +74,7 @@ go.onclick = async () => {
   document.getElementById('results').hidden = false;
   document.getElementById('f-committee').src = '/report/' + d.id + '/comparative.html';
   document.getElementById('f-working').src = '/report/' + d.id + '/comparative-working.html';
+  document.getElementById('f-ripple').src = d.ripple ? '/report/' + d.id + '/ripple.html' : 'about:blank';
   const counts = Object.entries(d.counts).map(([k, v]) => '<b>' + v + '</b> ' + esc(k)).join(' · ');
   const rows = d.instructions.map(i => '<tr><td>' + esc(i.status) + '</td><td>' + esc(i.target) + '</td><td>' +
     esc(i.source) + '</td><td>' + esc(i.detail) + '</td></tr>').join('');
@@ -130,7 +132,7 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                 return self._send(200, page.encode(), "text/html; charset=utf-8")
             parts = self.path.split("/")
             if len(parts) == 4 and parts[1] == "report" and parts[2].isalnum() and \
-                    parts[3] in ("comparative.html", "comparative-working.html", "comparative.docx"):
+                    parts[3] in ("comparative.html", "comparative-working.html", "comparative.docx", "ripple.html"):
                 path = root / parts[2] / parts[3]
                 if path.exists():
                     kind = "text/html; charset=utf-8" if parts[3].endswith(".html") else \
@@ -155,7 +157,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
             rid = a.input_hash[:15] + ("r" if changes == "reject" else "a")
             write_report(a, root / rid)
             body = {"id": rid, "counts": a.counts, "instructions": a.instructions, "release_point": a.release_point,
-                    "input_hash": a.input_hash, "generated": a.generated, "draft": a.draft}
+                    "input_hash": a.input_hash, "generated": a.generated, "draft": a.draft,
+                    "ripple": bool(a.ripple_html)}
             self._send(200, json.dumps(body, ensure_ascii=False).encode(), "application/json")
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

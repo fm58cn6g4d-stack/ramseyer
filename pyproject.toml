@@ -29,6 +29,10 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# M9: the ripple graph embeds Cytoscape.js (MIT; cdnjs 3.30.2, hash checked in ramseyer.ripple_html).
+ramseyer = ["assets/*.js", "data/*.sql"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["network: hits live government sources (deselect with -m 'not network')"]
