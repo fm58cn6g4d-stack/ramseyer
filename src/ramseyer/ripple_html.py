@@ -111,7 +111,7 @@ cy.on('tap', 'node', ev => {
   document.getElementById('info').innerHTML = '<h2 style="font-size:1rem">' + esc(n.cite) + '</h2>' +
     '<p class="muted">' + (n.kind === 'amended' ? 'Amended by the bill' : 'Neighbor, hop ' + n.hop) + ' · ' +
     n.in_degree + ' formal references into it' + (n.kind !== 'amended' ? ' · linked to ' + n.connects +
-    ' amended sections' : '') + '</p>' + (url ? '<p><a href="' + url + '" target="_blank" rel="noopener">' +
+    ' amended sections' : '') + '</p>' + (url ? '<p><a href="' + esc(url) + '" target="_blank" rel="noopener">' +
     'Open on uscode.house.gov</a></p>' : '') + '<p>' + esc(n.heading) + '</p><p class="muted">' + esc(n.snippet) +
     '</p>' + es.map(e => '<div class="edge"><span class="tag ' + (e.type === 'definition' ? 'possible' :
     e.type === 'redesignation' ? 'warning' : '') + '">' + esc(LABEL[e.type]) + '</span> ' + esc(byId.get(e.src).cite) +
@@ -138,7 +138,8 @@ visible(); layout();
 def render(r: Ripple, *, title: str = "Ripple graph", cap: int | None = None) -> str:
     data = r.as_dict()
     data["cap"] = cap or 300
-    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    # Every "<" written as \u003c: no "</script" and no "<!--" can reach the HTML parser (review of #33).
+    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     amended = sum(n.kind == "amended" for n in r.nodes)
     hops = max([e.hop for e in r.edges] or [1])
     notes = "".join(f"<p class='muted'>{html.escape(n)}</p>" for n in r.notes + [
@@ -158,7 +159,9 @@ formal reference. <span id="count"></span></div></header>
 <label><input type="checkbox" class="etype" value="redesignation" checked> Broken by redesignation (Warning)</label>
 </fieldset>
 <fieldset><legend>Reach</legend><select id="hop"><option value="1">1 hop</option>
-{'<option value="2">2 hops</option>' if hops > 1 else ''}</select></fieldset>
+{'<option value="2">2 hops</option>' if hops > 1 else ''}</select>
+<p class="muted">1 hop: links that touch an amended section. 2 hops adds the formal references of the sections it
+cites or is cited by; a link between two neighbors is a second-hop link and shows with 2 hops.</p></fieldset>
 <fieldset><legend>Titles</legend><div id="titles"></div></fieldset>
 <button id="more">Show more sections</button> <button id="csv">Export visible links (CSV)</button>
 <div id="hidden"></div>{notes}

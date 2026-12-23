@@ -1422,6 +1422,15 @@ opens offline and on networks that block CDNs, and opening a report contacts no 
 - The quoted citing text cut a first sentence's first letter. It now quotes a window of words around the reference,
   since "U.S.C." made sentence splitting unreliable.
 
+**Follow-ups from the review of #33:**
+- The page writes every "<" in its data as \u003c, so no "<!--" or "</script" can stop it.
+- The node panel's link is escaped.
+- The redesignation warning matches paths exactly, not ignoring case.
+- The page says what each reach shows.
+- The gate also checks two hops, as reports build it. Edges equal the refs table over the amended sections and their
+  109 formal first-hop neighbors (1,616 = 1,616), and the page lays out in under 1 s. The second hop follows formal
+  references only.
+
 **Not covered:**
 - Definition edges are a phrase match. The edge says "Possible" because a match is not proof of use. Terms are
   listed for at most 40 sections each, and a note counts the rest.

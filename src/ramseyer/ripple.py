@@ -251,7 +251,7 @@ def build(ix: Index, amended: list[str], *, hops: int = 1, cap: int = CAP, inclu
         for src, path, anchor, text in g.db.execute(
                 "SELECT f.src_id, d.path, f.anchor_text, sn.text_plain FROM refs f JOIN nodes d ON d.id=f.dst_id "
                 "JOIN nodes sn ON sn.id=f.src_id WHERE f.rp=? AND f.reason='resolved' AND d.section_id=? AND "
-                "(d.path=? OR d.path LIKE ?)", (g.rp, s, old, old + "(%")).fetchall():
+                "(d.path=? OR substr(d.path, 1, ?)=?)", (g.rp, s, old, len(old) + 1, old + "(")).fetchall():
             u = g.unit_of(src)
             g.node(s, "amended", 0)
             g.node(u, "neighbor", 1)

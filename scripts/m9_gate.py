@@ -125,7 +125,25 @@ def main() -> int:
                    t["ms"] is not None and t["ms"] < BUDGET_MS and not t["errors"],
                    f"{t['ms']} ms in headless Chromium; drawn {t['drawn']} (nodes, links); errors: "
                    f"{t['errors'] or 'none'}; {page.stat().st_size / 1e6:.1f} MB"))
-    # 4. Stress set: the 50 most-cited sections.
+    # 4. Two hops, as `ramseyer analyze` builds it: edges equal the refs table over the amended sections and their
+    # first-hop neighbors (review of #33).
+    two = ripple.build(ix, idents, hops=2, generated=r.generated)
+    tg = {(e.src, e.dst): e.count for e in two.edges if e.type in ("cites", "cited_by")}
+    # The second hop follows formal references only, so the first hop is the amended sections and their formal
+    # neighbors (a section reached only by a defined term is not expanded).
+    formal1 = {x for e in r.edges if e.type in ("cites", "cited_by") for x in (e.src, e.dst)}
+    first = [n.identifier for n in r.nodes if n.kind == "amended" or n.id in formal1]
+    tw = sql_edges(ix, first)
+    tpage = cfg.var / "m9_ripple_two_hops.html"
+    tpage.write_text(render(two, title="Ripple graph: M9 gate, 50 sections, two hops"), encoding="utf-8")
+    tt = load_time(tpage)
+    checks.append(("Two hops (as reports build it): edges equal the refs table", tg == tw,
+                   f"{len(tw):,} edges from SQL over the amended sections and their {len(first) - N:,} formal first-hop "
+                   f"neighbors; {len(tg):,} in the graph; {len(two.nodes):,} nodes"))
+    checks.append((f"Two-hop page loads and lays out in under {BUDGET_MS / 1000:.0f} s",
+                   tt["ms"] is not None and tt["ms"] < BUDGET_MS and not tt["errors"],
+                   f"{tt['ms']} ms; drawn {tt['drawn']}; errors: {tt['errors'] or 'none'}"))
+    # 5. Stress set: the 50 most-cited sections.
     heavy = most_cited(ix)
     t0 = time.time()
     s = ripple.build(ix, heavy, generated=r.generated)
