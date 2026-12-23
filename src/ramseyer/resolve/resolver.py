@@ -48,6 +48,32 @@ class Resolver:
         self.acts = ActCodeIndex(ix)
         self.positive = {r[0] for r in ix.db.execute("SELECT title FROM titles WHERE rp=? AND positive_law=1",
                                                      (ix.rp_id,))}
+        self._title_acts: dict[str, str | None] = {}
+
+    def title_act(self, act: str | None) -> tuple[str, str] | None:
+        """(title, evidence) when a named Act is a whole Code title, e.g. "the Internal Revenue Code of 1986" is title
+        26. Read from the index, never from memory: the Act's name less " of <year>" must be the title's heading, and
+        the title's own notes must use the full name. Section N of the Act is then section N of the title."""
+        if not act:
+            return None
+        name = norm_name(act)
+        if name not in self._title_acts:
+            self._title_acts[name] = None
+            m = re.fullmatch(r"(.+?) of (1[89]\d\d|20\d\d)", name)
+            if m:
+                for title, node_id in self.ix.db.execute("SELECT title, node_id FROM titles WHERE rp=?",
+                                                         (self.ix.rp_id,)):
+                    head = self.ix.db.execute("SELECT heading FROM nodes WHERE id=?", (node_id,)).fetchone()
+                    if not head or norm_name(head[0] or "") != m.group(1):
+                        continue
+                    used = self.ix.db.execute("SELECT 1 FROM notes WHERE section_id=? AND lower(text) LIKE ? LIMIT 1",
+                                              (node_id, f"%{name}%")).fetchone()
+                    if used:
+                        self._title_acts[name] = title
+                        break
+        title = self._title_acts[name]
+        return (title, f"'{act}' is title {title} of the Code: its heading, and the title's notes use the name") \
+            if title else None
 
     # ---- helpers -------------------------------------------------------------------
     def _section_node(self, title: str, section: str):
@@ -104,6 +130,10 @@ class Resolver:
     def resolve(self, target: Target) -> Resolution:
         if target.kind == "usc":
             return self._usc(target)
+        if target.kind == "act" and target.section and not target.public_law and (ta := self.title_act(target.act)):
+            res = self._usc(target.model_copy(update={"kind": "usc", "title": ta[0]}))
+            res.evidence = [ta[1]] + list(res.evidence)
+            return res
         if target.kind in ("act", "pl"):
             return self._act(target)
         return self._fail("UNKNOWN", "the parser found no target for this instruction",
