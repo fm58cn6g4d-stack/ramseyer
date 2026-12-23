@@ -1593,9 +1593,14 @@ under "… is—" that are not instructions at all. The model is expected to ans
 
 Not yet measured: the live run (`scripts/m11_gate.py --live`). It reruns the M6 tuning gate with the fallback on and
 grades every section a verified proposal reaches against OLRC's next release point. It needs an Anthropic
-credential, and it sends only enacted law, not a draft. Tests: 528 pass.
+credential, and it sends only enacted law, not a draft. Tests: 529 pass.
 
 **Review round 1 (#37, changes requested).** Three blocking findings, each reproduced on the synthetic index and
 fixed with a test and a gate check: readings were not checked against the instruction's words; proposals were
 verified alone but applied together; "worse" only counted a fall from CLEAN. The optional note (system prompt and
 schema missing from the cache key; old cache rows could crash a run) is fixed too.
+
+**Review round 2 (#37).** The joint check was skipped when the user declined the confirmation after cached readings
+had been verified, so two cached readings that clash could both be applied. The joint check now always runs; a test
+replays the reviewer's probe. Left as is (non-blocking): the "after"/"before" cue is not tied to where the
+quotations sit in the sentence; the dry run still catches a reading that puts the words in a place they do not fit.

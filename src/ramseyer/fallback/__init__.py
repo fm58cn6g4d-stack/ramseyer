@@ -617,7 +617,7 @@ def run_fallback(parsed, instructions: list[Instruction], run, resolver, baselin
                                       escalated=not off)
     # Proposals were verified one at a time; they are applied together, so check them together, and withdraw any
     # that fails beside the others until the set is stable (review of #37).
-    while not off:
+    while True:                                 # cached readings too, even when the user declined
         together = {o.item_id: o.instructions for o in outcomes.values() if o.outcome == "VERIFIED"}
         fails = trial(together, instructions, run, resolver, baseline, run_bill) if len(together) > 1 else {}
         if not fails:

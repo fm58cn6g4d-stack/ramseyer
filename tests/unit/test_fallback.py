@@ -250,3 +250,17 @@ def test_cache_key_covers_the_system_prompt_and_old_rows_are_asked_again(tmp_pat
     cols = [r[1] for r in c.db.execute("PRAGMA table_info(answers)")]
     c.db.execute(f"INSERT INTO answers ({cols[0]}, {cols[1]}) VALUES (?, ?)", ("k", '{"answers_v0": 1}'))
     assert c.get("k") is None
+
+
+def test_cached_readings_are_checked_together_even_when_the_user_declines(resolver, settings):
+    """Review of #37, round 2: a decline must not skip the joint check on readings replayed from the cache."""
+    table = {"sec2.a#0": GOOD["sec2.a#0"], "sec2.d#0": D_AFTER, "sec2.b#0": GOOD["sec2.b#0"]}
+    go(resolver, settings, FakeProposer(replying(table)), draft=HEAD + A + D)
+    fallback.reset_confirmation()
+    fake = FakeProposer(replying(table))
+    r = go(resolver, settings, fake, draft=HEAD + A + B + D, confirm=lambda *a: False)
+    out = {o.item_id: o for o in r.outcomes}
+    assert not fake.calls
+    assert out["sec2.a#0"].outcome == "VERIFIED" and out["sec2.a#0"].cached
+    assert out["sec2.d#0"].outcome == "NEEDS_HUMAN" and "withdrawn" in out["sec2.d#0"].detail
+    assert not [i for i in r.instructions if i.id.startswith("sec2.d#0~m")]
