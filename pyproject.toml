@@ -19,6 +19,8 @@ dev = ["pytest>=8"]
 history = ["pyarrow>=15"]
 # M8: reading committee reports' italics (new matter) for the comparative print's answer key (scripts/m8_answer_key.py).
 answerkey = ["pdfplumber>=0.11"]
+# M11: the model fallback (docs/10-model-fallback.md); without it the fallback is simply off.
+model = ["anthropic>=2.25"]
 
 [project.scripts]
 ramseyer = "ramseyer.cli:app"

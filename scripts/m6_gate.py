@@ -113,6 +113,9 @@ def main() -> int:
     ap.add_argument("--rerun", type=int, default=0,
                     help="a repeat run N of the same code and data, with its own checkpoint, outputs (tagged _rerunN) "
                          "and freshly built release points, to check that a run reproduces (compare_runs.py)")
+    ap.add_argument("--fallback", action="store_true",
+                    help="M11: run the model fallback on each law's residue and grade the bill with verified "
+                         "proposals in place (outputs tagged _fallback; the M6 baselines are not rewritten)")
     ap.add_argument("--refresh-labels", action="store_true",
                     help="re-stamp the hashes of hand labels on this set after checking each difference by hand")
     args = ap.parse_args()
@@ -130,6 +133,14 @@ def main() -> int:
         tag += "_laws"
     if args.rerun:
         tag += f"_rerun{args.rerun}"
+    fb_stats: dict[str, dict] = {}
+    if args.fallback:
+        from ramseyer import fallback
+        tag, heading = tag + "_fallback", heading + " (M11 model fallback on the residue)"
+        fb_settings = fallback.load_settings()
+        fb_settings.enabled = True
+        fb_settings.log_path = cfg.var / f"{tag}_residue_log.jsonl"
+        fb_proposer = fallback.default_proposer()
     if args.set.startswith("govinfo") and not args.heldout:
         # Sections outside the answer key are fetched from the same edition on demand (red team F6).
         open_index = lru_cache(maxsize=None)(lambda label: GovInfoOverlay(store.index(label, db), int(label[-4:]), f,
@@ -180,10 +191,24 @@ def main() -> int:
 
     def predictor(law, before):
         print(f"{time.strftime('%H:%M:%S')} {law.pl} ({len(law.targets)} targets)", file=sys.stderr, flush=True)
-        instructions = parse_text(render(f.get(law.enrolled_url).path)).instructions
+        parsed = parse_text(render(f.get(law.enrolled_url).path))
+        instructions = parsed.instructions
         # --resolve-before: resolve against the Code as it stood before the law (red team F15), as a drafter would.
         res = before_resolver(law.rp_before) if args.resolve_before else resolver
         run = run_bill(instructions, res, before)
+        if args.fallback:
+            fb = fallback.run_fallback(parsed, instructions, run, res, before, fb_settings, fb_proposer, run_bill,
+                                       bill_hash=law.pl)
+            fb_stats[law.pl] = dict(fb.metrics, off=fb.off_reason,
+                                    outcomes=[dict(id=o.item_id, kind=o.kind, outcome=o.outcome, detail=o.detail,
+                                                   model=o.model, attempts=o.attempts, tokens=o.tokens)
+                                              for o in fb.outcomes])
+            if any(o.outcome == "VERIFIED" for o in fb.outcomes):
+                instructions = fb.instructions
+                run = run_bill(instructions, res, before)
+                fallback.mark(run, fb)
+                fb_stats[law.pl]["sections"] = sorted({tr.section for tr in run.traces if "~m" in tr.instruction.id
+                                                       and tr.section})
         runs[law.pl] = (run, instructions)
         return run.predictions
 
@@ -333,7 +358,8 @@ def main() -> int:
     for path in sorted(SRC.rglob("*.py")) + [Path(__file__), manifest, touched_path, harness.LABELS]:
         if path.exists():
             digest.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes())
-    digest.update(json.dumps([args.set, args.heldout, args.resolve_before, args.law, args.dump, args.rerun]).encode())
+    digest.update(json.dumps([args.set, args.heldout, args.resolve_before, args.law, args.dump, args.rerun]
+                             + ([True] if args.fallback else [])).encode())
     # The data, too: the release points graded against, the pinned index the resolver reads, OLRC's classification
     # tables and each enrolled bill as fetched (the materialized release points derive from the history and the code).
     digest.update(json.dumps(data_fingerprint(cfg, args.set, db), sort_keys=True).encode())
@@ -488,7 +514,9 @@ def main() -> int:
         for law in corpus.laws:
             for t in extras[law.pl]["traces"]:
                 fh.write(json.dumps(t, ensure_ascii=False) + "\n")
-    if not args.law:
+    if args.fallback:
+        (cfg.var / f"{tag}_fallback.json").write_text(json.dumps(fb_stats, indent=1, ensure_ascii=False) + "\n")
+    if not args.law and not args.fallback:
         MANIFEST.with_name(f"{tag}_baseline.json").write_text(json.dumps({"predictor": "ramseyer M6", "metrics": m}, indent=1) + "\n")
     print("\n".join(lines))
     return 0 if all(ok for _, ok, _ in checks) else 1

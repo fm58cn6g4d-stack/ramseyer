@@ -1519,3 +1519,88 @@ long past as "replaced".
   or whose years could not be read.
 - On H.R. 9036 all 7 removed rows are expired (last year FY2013, current FY2027), so no flag fires. This is a new
   gate check; the gate passes 8 of 8.
+
+## M11: Model fallback, propose then verify (2026-12-23, branch claude/m11-model-fallback)
+
+What a model now handles, and only after the deterministic code has run (`src/ramseyer/fallback/`):
+
+- **Unparsed instructions** (the grammar found no pattern) whose target is in the Code or unknown. The model reads
+  the instruction as edits. A verified reading replaces the instruction in the run.
+- **Unresolved targets** of text edits. The model picks one of the Code sections that contain the struck words. This
+  is shown as a suggestion and never applied: several sections can hold the same words, and code cannot tell which
+  one the drafter meant.
+- **NOT_FOUND text.** The model names the words in the target it thinks were meant. They must occur there exactly,
+  and they are shown as a note. The bill is never changed: ramseyer does not correct drafts.
+
+How a proposal is checked before use:
+
+- The model never writes text. Quotations are numbered (Q0, Q1, ..., and B for the block that follows), and the
+  model refers to them by number, so every inserted or struck word is copied by code from the bill.
+- The target must resolve in the index.
+- The op and occurrence must be borne out by the instruction's own words, read with the quotations taken out: an
+  insert "after" must say after, "each place" must say each, and so on. A reading that runs is not yet a reading of
+  these words (review of #37).
+- The edit is run through the engine with the section's other instructions. It must come out CLEAN, and none of the
+  others may move down the status order (WARN to CONFLICT counts).
+- Readings verified one at a time are then run together. One that fails beside the others is withdrawn and marked
+  NEEDS_HUMAN, and the rest are run again until the set holds (review of #37).
+- A failed check is retried once with its reason, then tried once on the escalation model, then marked NEEDS_HUMAN.
+  A model that answers "cannot tell" is not asked again, so it is never pushed to guess.
+
+Cost, privacy and records:
+
+- **Off by default** (`ramseyer.toml [models] enabled = false`, or `ramseyer analyze --model` / `--no-model`).
+  When on, the first call in a session asks before any draft text is sent.
+- **Decision (M11):** off by default departs from docs/10 ("`--no-model` disables"). `ramseyer analyze` promised
+  that drafts stay local, and a model call sends draft text to a service, so it now needs an explicit yes.
+- Per-bill caps: 400,000 tokens and $3.00. Reaching either marks the rest of the bill's residue NEEDS_HUMAN.
+- Residue of one shape is sent in one call, up to 6 items.
+- Answers are cached in `var/cache/fallback.sqlite`. The key covers the prompt version, the item and target text,
+  the release point, the model, the effort, and a hash of the system prompt and answer schema. A row written under
+  an older schema is asked again rather than read.
+- Each item gets one line in `var/residue_log.jsonl`. `ramseyer residue report` groups the log by shape and writes
+  grammar-rule fixture drafts for any shape seen at least 3 times with at least 90% of proposals verified.
+- **Models:** `claude-sonnet-5-6` at medium effort, escalating to `claude-opus-5-6` at high effort. docs/10 named
+  the 5.5 models; these are the current generation at the same prices. Server-side refusal fallback is on.
+- **Install and credentials:** the SDK is an optional extra (`pip install 'ramseyer[model]'`); without it the
+  fallback is off. The key goes in `.env` as `ANTHROPIC_API_KEY` (or sign in with `ant auth login`).
+- The SDK request shape was checked against a local stand-in server: effort and the JSON schema go in one
+  `output_config`, plus `fallbacks: "default"` and its beta header.
+
+Gate (`scripts/m11_gate.py`, offline part): **12 of 12 pass**, on the red team's synthetic index with a stand-in
+model.
+
+- A good reading is verified, applied, and its words are the bill's.
+- Suggestions are never applied.
+- 9 of 9 kinds of bad proposal are rejected, retried with the reason, escalated, then NEEDS_HUMAN, and never
+  applied. The kinds: a quotation that does not exist, quotations swapped, a section not in the index, a malformed
+  label, an op without its words, a block that does not exist, a unit the section lacks, an answer outside the
+  schema, and a declined request.
+- "Cannot tell" is not retried.
+- Words the model invents for a NOT_FOUND note are rejected.
+- Off, or declined at the one confirmation, sends nothing.
+- The cache replays a bill at zero calls.
+- The token and dollar caps each stop calls after one.
+- Three items of one shape go in one call.
+- A reading that runs but does not match the words (INSERT_BEFORE for "after"; "each" where the instruction does not
+  say it) is rejected, and the right reading is verified.
+- Two readings that each pass alone but clash together: the clashing one is withdrawn and never applied.
+- The log has one line per item, and the residue report reads it.
+
+Residue on the M6 tuning run (3,408 instruction traces): 197 unparsed (target in the Code or unknown), 98 text edits
+with an unknown target, 49 NOT_FOUND. That is 344 items, 10.1% of traces. Many of the unparsed items are list items
+under "… is—" that are not instructions at all. The model is expected to answer "cannot tell" for those.
+
+Not yet measured: the live run (`scripts/m11_gate.py --live`). It reruns the M6 tuning gate with the fallback on and
+grades every section a verified proposal reaches against OLRC's next release point. It needs an Anthropic
+credential, and it sends only enacted law, not a draft. Tests: 529 pass.
+
+**Review round 1 (#37, changes requested).** Three blocking findings, each reproduced on the synthetic index and
+fixed with a test and a gate check: readings were not checked against the instruction's words; proposals were
+verified alone but applied together; "worse" only counted a fall from CLEAN. The optional note (system prompt and
+schema missing from the cache key; old cache rows could crash a run) is fixed too.
+
+**Review round 2 (#37).** The joint check was skipped when the user declined the confirmation after cached readings
+had been verified, so two cached readings that clash could both be applied. The joint check now always runs; a test
+replays the reviewer's probe. Left as is (non-blocking): the "after"/"before" cue is not tied to where the
+quotations sit in the sentence; the dry run still catches a reading that puts the words in a place they do not fit.
