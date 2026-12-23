@@ -25,6 +25,21 @@ AUTHS = [
     ("There is authorized to be appropriated $5,000,000 to carry out this section.", [("unresolved", 5_000_000, None,
                                                                                          None)]),
     ("$2 million is authorized to be appropriated for fiscal year 2028.", [("single_year", 2_000_000, 2028, 2028)]),
+    # Review of PR #35: forms that start like one year but are not.
+    ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 and each of the 4 succeeding fiscal "
+     "years.", [("each_year", 10_000_000, 2026, 2030)]),
+    ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 and each of the four succeeding fiscal "
+     "years.", [("each_year", 10_000_000, 2026, 2030)]),
+    ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 and each fiscal year thereafter.",
+     [("ongoing", 10_000_000, 2026, None)]),
+    ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 and for each fiscal year thereafter.",
+     [("ongoing", 10_000_000, 2026, None)]),
+    ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 and such other years as needed.",
+     [("unresolved", 10_000_000, None, None)]),
+    ("There is authorized to be appropriated $10,000,000 for fiscal year 2026 through 2030.",
+     [("unresolved", 10_000_000, None, None)]),
+    ("There are authorized to be appropriated such sums as may be necessary to carry out this section.",
+     [("indefinite", None, None, None)]),
 ]
 
 
@@ -120,3 +135,51 @@ def test_every_cite_in_the_rules_is_marked_verify_first():
     rules = flags.load_rules()
     for x in rules["cross_cutting"] + rules["referral"]:
         assert x.get("verify") == "first", x["id"]
+
+
+@pytest.mark.parametrize("text", [
+    "(a) In general.—There is authorized to be appropriated to carry out this section $1,000,000 for each of fiscal "
+    "years 2026 through 2030; and (b) Limitation.—not more than $500,000 for fiscal year 2026 may be used for "
+    "administrative expenses.",
+    "(a) There is authorized to be appropriated to carry out this section $1,000,000 for each of fiscal years 2026 "
+    "through 2030; and (c) The Secretary shall pay $500 for each claim.",
+    "(a) Funding.—\n“(1) In general.—There is authorized to be appropriated to carry out this section $1,000,000 for "
+    "each of fiscal years 2026 through 2030; and\n“(2) Limitation.—not more than $500,000 for fiscal year 2026 may "
+    "be used.",
+])
+def test_a_clause_ends_with_its_unit(text):
+    clauses = flags._clauses(text)
+    assert clauses == ["There is authorized to be appropriated to carry out this section $1,000,000 for each of fiscal "
+                       "years 2026 through 2030."]
+    assert [(r["kind"], r["amount"]) for r in flags.parse_authorization(clauses[0])] == [("each_year", 1_000_000)]
+
+
+def test_a_change_in_the_next_unit_leaves_the_authorization_alone():
+    auth = ("(a) There is authorized to be appropriated to carry out this section $1,000,000 for each of fiscal years "
+            "2026 through 2030; and ")
+    assert flags._clauses(auth + "(b) The Secretary shall pay $500.") == \
+        flags._clauses(auth + "(b) The Secretary shall pay $900 for each claim.")
+
+
+def test_a_list_the_authorization_opens_stays_one_clause():
+    text = ("(h) Authorization.—There are authorized to be appropriated to the Secretary to carry out this section— "
+            "(1) $150,000,000 for fiscal year 2009; (2) $300,000,000 for fiscal year 2010; and (3) $350,000,000 for "
+            "fiscal year 2011. (i) Other.—The Secretary shall pay $5 for each.")
+    (c,) = flags._clauses(text)
+    assert [r["amount"] for r in flags.parse_authorization(c)] == [150_000_000, 300_000_000, 350_000_000]
+
+
+def test_a_sub_allocation_is_not_new_money():
+    (r,) = flags.parse_authorization("Of the amounts authorized to be appropriated under section 101, $10,000,000 is "
+                                     "authorized to be appropriated to carry out section 102 for fiscal year 2026.")
+    assert r["kind"] == "unresolved" and "sub-allocation" in r["reason"]
+
+
+def test_a_malformed_rule_is_reported_and_the_others_still_run(found):
+    parsed, f = found
+    rules = flags.load_rules()
+    rules["rules"][0]["pattern"] = "(unclosed"
+    g = flags.find(parsed, parsed.instructions, rules=rules, amended=["/us/usc/t49/s24101"])
+    bad = [x for x in g.flags if x.flag == "rule-error"]
+    assert len(bad) == 1 and bad[0].rule_id == rules["rules"][0]["id"] and "rules.yaml" in bad[0].evidence
+    assert {x.rule_id for x in g.flags} - {bad[0].rule_id} == {x.rule_id for x in f.flags} - {bad[0].rule_id}

@@ -30,16 +30,32 @@ AUTH = re.compile(r"\bthere\s+(?:is|are)\s+(?:hereby\s+)?authorized\s+to\s+be\s+
                   r"(?:\$\s?\d[\d,]*(?:\.\d+)?(?:\s+(?:thousand|million|billion))?|such\s+sums\s+as\s+(?:may\s+be|are)\s+"
                   r"necessary)(?:\s+[\w,()]+){0,12}?\s+(?:is|are)\s+(?:hereby\s+)?authorized\s+to\s+be\s+appropriated\b", re.I)
 NO_YEAR = re.compile(r"without\s+fiscal\s+year\s+limitation", re.I)
-END = re.compile(r"\.(?=[”’\"]|\s+[A-Z(“\"‘]|\s*$)|;\s*(?:and|or)?\s*$")
+# A clause ends at a sentence's period, or at a semicolon that closes its unit: one followed by the next unit's
+# enumerator ("; and (b) ...") or by the end of the text. Inside a list the authorization itself opens ("... this
+# section— (1) $X for fiscal year 2009; (2) ..."), a semicolon before the next item does not end it.
+END = re.compile(r"\.(?=[”’\"]|\s+[A-Z(“\"‘]|\s*$)|;\s*(?:and|or)?\s*(?=[“\"‘]?\([A-Za-z0-9]{1,6}\)|$)")
+ENUM = re.compile(r"[“\"‘]?\([A-Za-z0-9]{1,6}\)")
+LIST_OPEN = re.compile(r"[—:]\s*[“\"‘]?\([A-Za-z0-9]{1,6}\)")
+UNIT_START = re.compile(r";\s*(?:and|or)?\s*(?=[“\"‘]?\([A-Za-z0-9]{1,6}\))")
+SUB = re.compile(r"\bof\s+the\s+(?:amounts|funds|sums)\s+(?:authorized|made\s+available)", re.I)
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s+(thousand|million|billion))?")
 SUCH = re.compile(r"such\s+sums\s+as\s+(?:may\s+be|are)\s+necessary", re.I)
 FY = r"(\d{4})"
+WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                                    "fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+N = r"(\d{1,2}|" + "|".join(WORDS) + r")"
 AFTER = [  # (kind, pattern matched right after an amount or "such sums"); the open-ended form first
-    ("ongoing", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY}\s+and\s+(?:each|every)\s+(?:succeeding|subsequent|"
-                           r"following)\s+fiscal\s+year", re.I)),
+    ("ongoing", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY},?\s+and\s+(?:for\s+)?(?:each|every)\s+(?:(?:succeeding|"
+                           r"subsequent|following)\s+fiscal\s+year|fiscal\s+year\s+thereafter)", re.I)),
+    # "for fiscal year 2026 and each of the 4 succeeding fiscal years": five years, 2026 through 2030.
+    ("n_more", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY},?\s+and\s+(?:for\s+)?each\s+of\s+the\s+{N}\s+"
+                          r"(?:succeeding|subsequent|following)\s+fiscal\s+years", re.I)),
     ("each_year", re.compile(rf"^\s*for\s+each\s+of\s+(?:the\s+)?fiscal\s+years\s+{FY}\s+through\s+{FY}", re.I)),
     ("period", re.compile(rf"^\s*for\s+the\s+period\s+of\s+fiscal\s+years\s+{FY}\s+through\s+{FY}", re.I)),
-    ("single_year", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY}\b", re.I)),
+    # One year only when nothing extends it: "for fiscal year 2026 and ...", "... through ..." are other forms, and an
+    # unread one is UNRESOLVED, not a single year.
+    ("single_year", re.compile(rf"^\s*for\s+fiscal\s+year\s+{FY}\b(?!\s*,?\s*(?:and|through|to|or)\s+(?![$“\"‘(])|"
+                               r"\s*[-–]\s*\d)", re.I)),
 ]
 BEFORE = re.compile(rf"for\s+fiscal\s+year\s+{FY},?\s*$", re.I)
 PROGRAM = re.compile(r"\bto\s+carry\s+out\s+(.+?)(?=,|—|\s+\$|\s+such\s+sums|\s+for\s+(?:each|fiscal|the\s+period)|;|"
@@ -57,7 +73,8 @@ class LedgerRow:
     change: str                     # new | new or changed | removed or replaced | new, not placed
     status: str                     # parsed | UNRESOLVED
     amount: int | None              # dollars, per year for each_year, total for period
-    kind: str                       # each_year | period | single_year | ongoing | no_year | such_sums | unresolved
+    kind: str                       # each_year | period | single_year | ongoing | no_year | such_sums | indefinite |
+                                    # unresolved
     fy_start: int | None
     fy_end: int | None
     total: int | None               # over the fiscal years; None for such sums or unresolved
@@ -109,17 +126,45 @@ def load_rules(path: Path | None = None) -> dict:
 # ---------------------------------------------------------------------------------------------- the ledger
 
 def _clauses(text: str) -> list[str]:
-    """Each authorization sentence in `text`, from its subject to its end ("There is authorized ... 2031.")."""
+    """Each authorization sentence in `text`, from its subject to its end ("There is authorized ... 2031."). A clause
+    stays inside the unit it starts in: it ends at its period, or at "; and" before the next unit's enumerator,
+    unless the authorization itself opened a list of items ("... this section— (1) $X ...; (2) $Y ...")."""
     out = []
     flat = " ".join(text.split())
     for m in AUTH.finditer(flat):
-        start = max(flat.rfind(". ", 0, m.start()) + 2, flat.rfind("—", 0, m.start()) + 1, 0)
-        if flat.rfind(". ", 0, m.start()) == -1 and flat.rfind("—", 0, m.start()) == -1:
-            start = 0
-        e = END.search(flat, m.end())
-        end = e.end() if e else len(flat)
-        out.append(flat[start:end].strip(" “”\""))
+        dot, dash = flat.rfind(". ", 0, m.start()), flat.rfind("—", 0, m.start())
+        cands = ([dot + 2] if dot >= 0 else []) + ([dash + 1] if dash >= 0 else [])
+        cands += [u.end() for u in UNIT_START.finditer(flat, 0, m.start())]
+        start = max(cands or [0])
+        pos, end = m.end(), len(flat)
+        listed = None
+        while True:
+            e = END.search(flat, pos)
+            if not e:
+                break
+            if e.group(0).startswith(";"):
+                if listed is None:
+                    lo = LIST_OPEN.search(flat, m.end(), e.start())
+                    listed = bool(lo)
+                if listed:
+                    pos = e.end()
+                    continue
+            end = e.end()
+            break
+        clause = re.sub(r"^[“\"‘]?\([A-Za-z0-9]{1,6}\)\s*", "", flat[start:end].strip(" “”\""))
+        out.append(re.sub(r"\s*;\s*(?:and|or)?\s*$", ".", clause))
     return list(dict.fromkeys(out))
+
+
+def _years(kind: str, m) -> dict:
+    g = m.groups()
+    if kind == "n_more":
+        start = int(g[0])
+        more = int(g[1]) if g[1].isdigit() else WORDS[g[1].lower()]
+        return {"kind": "each_year", "fy_start": start, "fy_end": start + more}
+    fy = [int(x) for x in g]
+    # An ongoing authorization has a first year and no last one: its total is left open, not estimated.
+    return {"kind": kind, "fy_start": fy[0], "fy_end": None if kind == "ongoing" else fy[-1]}
 
 
 def parse_authorization(sentence: str) -> list[dict]:
@@ -138,15 +183,18 @@ def parse_authorization(sentence: str) -> list[dict]:
     for k, (a, b, amount) in enumerate(spans):
         nxt = spans[k + 1][0] if k + 1 < len(spans) else len(sentence)
         tail, head = sentence[b:nxt], sentence[(spans[k - 1][1] if k else 0):a]
+        if SUB.search(sentence[:a]):
+            rows.append({"kind": "unresolved", "amount": amount, "fy_start": None, "fy_end": None, "program": program,
+                         "reason": "a sub-allocation of amounts already authorized (\"of the amounts authorized ...\"): "
+                         "not new money, so not added in"})
+            continue
         # The amount-first form: "$2,000,000 is authorized to be appropriated for fiscal year 2028".
         tail = re.sub(r"^\s*,?\s*(?:is|are)\s+(?:hereby\s+)?authorized\s+to\s+be\s+appropriated", "", tail, flags=re.I)
         row = None
         for kind, pat in AFTER:
             m = pat.match(tail)
             if m:
-                fy = [int(x) for x in m.groups()]
-                # An ongoing authorization has a first year and no last one: its total is left open, not estimated.
-                row = {"kind": kind, "fy_start": fy[0], "fy_end": None if kind == "ongoing" else fy[-1]}
+                row = _years(kind, m)
                 break
         if row is None:
             m = BEFORE.search(head)
@@ -158,20 +206,22 @@ def parse_authorization(sentence: str) -> list[dict]:
             rest = tail[item.end():]
             own = next(((kind, m) for kind, pat in AFTER if (m := pat.match(rest))), None)
             if own:
-                fy = [int(x) for x in own[1].groups()]
-                row = {"kind": own[0], "fy_start": fy[0], "fy_end": None if own[0] == "ongoing" else fy[-1],
-                       "program": item.group(1).strip()}
+                row = {**_years(*own), "program": item.group(1).strip()}
             elif shared:
                 row = {"kind": "each_year", "fy_start": int(shared.group(1)), "fy_end": int(shared.group(2)),
                        "program": item.group(1).strip()}
         if row is None and NO_YEAR.search(sentence) and amount is not None:
             row = {"kind": "no_year", "fy_start": None, "fy_end": None}
+        if row is None and amount is None and not re.search(r"fiscal\s+year", sentence, re.I):
+            # "such sums as may be necessary to carry out this section", with no years at all: a permanent
+            # indefinite authorization. No amount and no total, and no final year to flag.
+            row = {"kind": "indefinite", "fy_start": None, "fy_end": None}
         if row is None:
             rows.append({"kind": "unresolved", "amount": amount, "fy_start": None, "fy_end": None,
                          "program": program, "reason": "the fiscal years for this amount are not in a form the "
                          "patterns read: " + " ".join((sentence[a:nxt]).split())[:120]})
             continue
-        if amount is None:
+        if amount is None and row["kind"] != "indefinite":
             row["kind"] = "such_sums"
         rows.append({"program": program, **row, "amount": amount, "reason": ""})
     return rows
@@ -317,7 +367,13 @@ def find(parsed, instructions, run=None, act=None, unplaced_instructions=(), rul
                                         f"{rule['label']}: fiscal year {row.fy_end}", row.sentence, row.bill_loc,
                                         row.target))
             continue
-        pat = re.compile(rule["pattern"], re.I)
+        try:
+            pat = re.compile(rule["pattern"], re.I)
+        except (re.error, KeyError, TypeError) as err:
+            n += 1
+            f.flags.append(Flag(f"{rule.get('id', 'rule')}-{n}", "review", rule.get("id", "?"), "rule-error",
+                                f"Rule {rule.get('id', '?')} could not run", f"rules.yaml: {err}", "rules.yaml"))
+            continue
         for loc, text, target in texts:
             for m in pat.finditer(text):
                 n += 1
@@ -327,7 +383,12 @@ def find(parsed, instructions, run=None, act=None, unplaced_instructions=(), rul
         hit = None
         for loc, text, target in texts:
             for p in cc["patterns"]:
-                m = re.search(p, text, re.I)
+                try:
+                    m = re.search(p, text, re.I)
+                except re.error as err:
+                    f.flags.append(Flag(f"{cc['id']}-err", "review", cc["id"], "rule-error",
+                                        f"Rule {cc['id']} could not run", f"rules.yaml: {err}", "rules.yaml"))
+                    m = None
                 if m:
                     hit = (loc, _quote(text, m.start(), m.end()), target)
                     break

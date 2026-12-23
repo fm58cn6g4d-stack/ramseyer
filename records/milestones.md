@@ -1485,6 +1485,17 @@ No such draft exists. Espen supplied H.R. 9036, the American High-Speed Rail Act
 - The first pattern also took sentences that only mention authorized amounts (in 119-75 and 119-101). It now takes
   only authorizing sentences.
 
+**Review fixes (PR #35):**
+- "for fiscal year 2026 and each of the 4 succeeding fiscal years" is now five years, and "and each fiscal year
+  thereafter" is ongoing. Any other continuation after a single year is UNRESOLVED; before the fix it was read as one
+  year.
+- A clause now ends with its unit: "; and (b) ..." closes it unless the authorization itself opened the list. A
+  neighboring unit's amounts no longer become rows, and an edit next door no longer makes an authorization look
+  removed and re-added.
+- "Such sums as may be necessary", with no years, is its own kind (indefinite).
+- Sub-allocations ("Of the amounts authorized …") stay UNRESOLVED, with a reason saying they are not new money.
+- A malformed pattern in rules.yaml is reported as a "rule could not run" flag; it no longer stops the analysis.
+
 **Limits:**
 - An authorization renewed by swapping only its amount or years inside existing law (as in the Autism CARES Act of
   2024) shows only in the dry-run's before and after, so it is found for drafts but not when grading an enacted law
