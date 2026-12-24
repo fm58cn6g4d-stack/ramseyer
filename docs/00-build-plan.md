@@ -44,7 +44,7 @@ Nineteen milestones, each with a gate that must pass before the next starts. The
 | M10 | Flags and ledger | Planned | Authorization ledger CSV and flag report produced for the American Passenger Rail Network Act | 8 Flags |
 | M11 | Model fallback | Planned | Residue handled by propose-then-verify; log, cache and budget caps working | 9 Model fallback |
 | M12 | Packaging and hardening | Planned | The local app and one command both produce the full report folder; a non-programmer installs from the guide on a clean machine (checked by Espen on their own) | 10 Packaging |
-| M13 | Bill and amendment comparison | Later | Bill-to-bill and amendment-to-bill comparison and bill viewer features; gate set when it is scheduled | 6 Comparative print |
+| M13 | Bill and amendment comparison | In progress | Bill to bill: version pairs compare with nothing lost. Amendment to bill: Senate amendments applied to House-passed bills reproduce the enrolled text in 90% of concurred cases, with no false clean, and are measured once on held-out Congresses. `ramseyer compare` and `ramseyer amend` write report folders, and the app has a Compare view (gate set Dec 24, 2026) | 6 Comparative print |
 
 ## Model and effort
 

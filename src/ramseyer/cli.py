@@ -136,6 +136,27 @@ def analyze(draft: str = typer.Argument(..., help="Path to a Word (.docx), .txt 
                    f"{m['calls']} call(s), {m['tokens']} tokens, ${m['dollars']}"))
 
 
+@app.command("compare")
+def compare_cmd(old: str = typer.Argument(..., help="The earlier version (.xml, .docx, .txt or .md)."),
+                new: str = typer.Argument(..., help="The later version."),
+                out: str = typer.Option("compare-report", help="Report folder to write.")) -> None:
+    """Compare two versions of a bill (M13): sections aligned, including renumbered and moved ones, with a word
+    redline in each changed section, and added and dropped sections listed. Writes compare.html, compare.json and
+    run.log."""
+    from pathlib import Path
+
+    from ramseyer.billcompare.report import compare_files, write
+    a, b = Path(old), Path(new)
+    try:
+        cmp, meta = compare_files(a.name, a.read_bytes(), b.name, b.read_bytes())
+    except ValueError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1)
+    for f in write(cmp, meta, Path(out)):
+        typer.echo(f"  {f}")
+    typer.echo("sections: " + ", ".join(f"{v} {k}" for k, v in sorted(cmp.counts().items())))
+
+
 residue = typer.Typer(no_args_is_help=True, help="The model fallback's residue log (M11).")
 app.add_typer(residue, name="residue")
 

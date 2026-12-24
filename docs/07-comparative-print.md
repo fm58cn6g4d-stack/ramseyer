@@ -40,3 +40,43 @@ Each provision gets the display that fits it. Most bills mix both, so the choice
 **Answer key.** Committee reports carry a "changes in existing law" print (Ramseyer in the House, Cordon in the Senate) for reported bills that are not yet law. It is published on GovInfo (CRPT) as PDF and text. Collect a sample, extract the redlines and grade ramseyer on those bills before building the print. USLM 2.1.1 proposes `changesInExistingLaw` with `deletedText` and `addedText`; use it as the model for the output format.
 
 **Closest analog.** The House Comparative Print Suite (compare.house.gov, House staff since October 2022) shows how a bill changes current law, bill-to-bill differences and how an amendment changes a bill. Bill-to-bill and amendment-to-bill comparison is M13.
+
+## Bill and amendment comparison (M13, scheduled Dec 24, 2026)
+
+Two more views, after the House Comparative Print Suite:
+
+- **Bill to bill.** Two versions of a bill, for example as introduced and as reported, or as passed by the House and
+  as amended by the Senate. Sections are aligned between versions, including renumbered and moved sections, with a
+  word-level redline inside each section, and added and dropped sections listed. Beside it is the **effect
+  comparison**: what each version does to current law, Code section by Code section (the same instruction run in
+  both, or only in one, or run differently).
+- **Amendment to bill.** An amendment applied to the bill it amends, giving the bill as amended with each
+  amendment instruction's status: applied, not found, ambiguous or not read. Three forms:
+  - a whole-bill replacement ("strike all after the enacting clause and insert");
+  - section-based changes ("in section 2(b), strike ... and insert ...", "strike section 4", "insert after section
+    3 the following");
+  - page-and-line changes ("on page 8, line 14, strike ..."), placed using the printed bill's own page and line
+    numbers.
+
+  As for the Code, nothing is guessed: an instruction that cannot be placed exactly is reported with its text and a
+  reason, never dropped.
+
+**Answer key.** GovInfo publishes, for a House bill the Senate amended, the House-passed text (`eh`), the Senate
+amendment (`eas`) and the enrolled text (`enr`). When the House agreed to the Senate amendment unchanged, `eh` with
+`eas` applied must equal `enr` word for word. Those cases are found automatically, with no hand labels: the
+enrolled text equals the amended text, or the record shows concurrence. Bills that went back and forth need the
+House amendment to the Senate amendment (`eah`) too, and are used only when every step is published.
+
+**Gate (set Dec 24, 2026; Espen may change it):**
+
+1. **Bill to bill:** on every version pair in the set, the comparison loses nothing. Rebuilding the second version
+   from the first plus the comparison gives the second version exactly, and every section of each version appears
+   once (matched, added or dropped).
+2. **Amendment to bill:** on the development set (117th and 118th Congresses), applying `eas` to `eh` reproduces
+   `enr` in at least 90% of the concurred cases. **No false clean:** a case where every amendment instruction is
+   marked applied but the result differs from `enr` must not happen (0 cases). Every instruction that is not
+   applied carries a reason.
+3. **Held out:** the same, measured once on the 119th Congress and on the 115th and 116th, not used for tuning.
+4. **Effect comparison:** every instruction of both versions appears in it (never drop).
+5. **One command and the app:** `ramseyer compare A B` and `ramseyer amend BILL AMENDMENT` each write a report
+   folder, and the app has a Compare view.
