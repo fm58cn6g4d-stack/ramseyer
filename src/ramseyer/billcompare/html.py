@@ -57,7 +57,6 @@ def page(cmp: Comparison, meta: dict) -> str:
                         f"</summary>{''.join(quiet)}</details>")
             quiet.clear()
     for r in cmp.rows:
-        title = r.new.head if r.new else r.old.head
         was = ""
         if r.old and r.new and r.old.number != r.new.number:
             was = f" <span class='muted'>(was {_e(r.old.number)})</span>"

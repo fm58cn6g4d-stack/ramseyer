@@ -166,3 +166,31 @@ def test_pruning_never_drops_either_pin(tmp_path, monkeypatch):
     dropped = update.prune(ix, cfg, "119-200", log=lambda s: None)
     left = [r[0] for r in ix.db.execute("SELECT label FROM release_points WHERE complete=1")]
     assert dropped == ["119-150"] and "119-134" in left and "119-200" in left
+
+
+def test_the_app_compares_two_versions(tmp_path, monkeypatch):
+    """M13: the Compare view posts both files; the comparison report is served from its own folder."""
+    monkeypatch.setattr(analyze_mod, "resolver", lambda: SimpleNamespace(ix=SimpleNamespace(release_point="1-1")))
+    server = make_server(0, tmp_path)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        page = urllib.request.urlopen(base + "/").read().decode()
+        token = page.split('const TOKEN = "')[1].split('"')[0]
+        a = b"SEC. 1. SHORT TITLE.\nLorem Act.\nSEC. 2. IPSUM.\nDolor.\n"
+        b = b"SEC. 1. SHORT TITLE.\nLorem Ipsum Act.\nSEC. 2. IPSUM.\nDolor.\n"
+        req = urllib.request.Request(f"{base}/compare?a=a.txt&b=b.txt&alen={len(a)}", data=a + b, method="POST",
+                                     headers={"X-Token": token, "Origin": base})
+        d = json.loads(urllib.request.urlopen(req).read())
+        assert d["page"] == "compare.html" and "1 changed" in d["summary"]
+        html = urllib.request.urlopen(f"{base}/report/{d['id']}/compare.html").read().decode()
+        assert "<ins>Lorem Ipsum Act." in html or "<ins>Ipsum " in html
+        bad = urllib.request.Request(f"{base}/compare?a=a.txt&b=b.txt&alen=999", data=a + b, method="POST",
+                                     headers={"X-Token": token, "Origin": base})
+        try:
+            urllib.request.urlopen(bad)
+            raise AssertionError("a bad length was accepted")
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
+    finally:
+        server.shutdown()

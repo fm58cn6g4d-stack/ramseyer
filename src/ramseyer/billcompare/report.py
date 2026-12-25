@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
+import re
 import time
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -53,6 +54,69 @@ def write(cmp: Comparison, meta: dict, folder: Path) -> list[Path]:
                               f"seconds {meta['seconds']}", f"rebuilds the new version exactly: {meta['lossless']}",
                               "sections: " + ", ".join(f"{v} {k}" for k, v in sorted(cmp.counts().items()))]) + "\n",
     }
+    out = []
+    for name, body in files.items():
+        (folder / name).write_text(body)
+        out.append(folder / name)
+    return out
+
+
+def amend_files(bill_name: str, bill: bytes, amend_name: str, amendment: bytes, pdf: bytes | None = None):
+    """An amendment (bill XML) applied to a bill (bill XML), with the printed bill's PDF for page-and-line
+    amendments. Returns the result, the bill-to-amended comparison and the run facts."""
+    import tempfile
+
+    from lxml import etree
+
+    from ramseyer.billcompare.amend import apply, needs_print, read_printed
+    from ramseyer.parse.xmltext import render_root
+    if not (bill_name.lower().endswith(".xml") and amend_name.lower().endswith(".xml")):
+        raise ValueError("ramseyer amend reads published bill XML for both the bill and the amendment")
+    t0 = time.time()
+    try:
+        b_root, a_root = etree.fromstring(bill), etree.fromstring(amendment)
+    except etree.XMLSyntaxError as e:
+        raise ValueError(f"could not read the XML: {e}") from e
+    printed = None
+    if pdf is not None:
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as fh:
+            fh.write(pdf)
+            fh.flush()
+            printed = read_printed(Path(fh.name))
+    res = apply(b_root, a_root, printed)
+    before, after = render_root(b_root, bill_name), render_root(res.root, bill_name)
+    cmp = compare(before, after, Path(bill_name).name, Path(bill_name).name + " as amended")
+    meta = {"bill": Path(bill_name).name, "amendment": Path(amend_name).name,
+            "bill_hash": hashlib.sha256(bill).hexdigest(), "amendment_hash": hashlib.sha256(amendment).hexdigest(),
+            "print_hash": hashlib.sha256(pdf).hexdigest() if pdf else None,
+            "needs_print": needs_print(a_root), "version": _version(),
+            "generated": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "seconds": round(time.time() - t0, 2),
+            "old_hash": hashlib.sha256(bill).hexdigest(), "new_hash": hashlib.sha256(amendment).hexdigest()}
+    return res, cmp, after, meta
+
+
+def write_amend(res, cmp, after: str, meta: dict, folder: Path) -> list[Path]:
+    import html as h
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = "".join(
+        f"<tr><td>{s.n}</td><td class='st {s.status.lower()}'>{s.status.replace('_', ' ').lower()}</td>"
+        f"<td>{h.escape(s.text) or '<i>(no text)</i>'}</td><td>{h.escape(s.reason)}</td></tr>" for s in res.steps)
+    counts = ", ".join(f"{v} {k.replace('_', ' ').lower()}" for k, v in sorted(res.counts().items()))
+    table = (f"<h2 style='font:600 1.1rem system-ui'>Amendment instructions: {h.escape(counts)}</h2>"
+             "<table style='border-collapse:collapse;font:.92rem system-ui' border=1 cellpadding=6><tr><th>#</th>"
+             f"<th>Status</th><th>Instruction</th><th>Reason</th></tr>{rows}</table>"
+             + ("" if res.all_applied else "<p><b>Not every instruction was carried out.</b> The text below leaves "
+                "the bill as it was wherever an instruction was not applied.</p>"))
+    page = html_page.page(cmp, meta).replace("<div class=\"counts\">", table + "<div class=\"counts\">", 1)
+    page = re.sub(r"<h1>.*?</h1>", f"<h1>{h.escape(meta['bill'])} with {h.escape(meta['amendment'])} applied</h1>",
+                  page, count=1, flags=re.S)
+    files = {"amend.html": page, "amended.txt": after,
+             "amend.json": json.dumps({**meta, "instructions": [s.as_dict() for s in res.steps],
+                                       "sections": cmp.counts()}, indent=1, ensure_ascii=False),
+             "run.log": "\n".join([f"ramseyer {meta['version']}", f"python {platform.python_version()}",
+                                   f"generated {meta['generated']}", f"bill {meta['bill']} sha256 {meta['bill_hash']}",
+                                   f"amendment {meta['amendment']} sha256 {meta['amendment_hash']}",
+                                   f"print sha256 {meta['print_hash']}", f"instructions: {counts}"]) + "\n"}
     out = []
     for name, body in files.items():
         (folder / name).write_text(body)

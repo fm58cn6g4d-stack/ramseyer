@@ -1,0 +1,246 @@
+"""M13 gate (docs/07-comparative-print.md, "Bill and amendment comparison"). Writes var/m13_gate.md and
+var/m13_report.json.
+
+1. Bill to bill: every version pair in the set (House-passed against enrolled) compares with nothing lost: the
+   comparison rebuilds the second version exactly, and every section of each version is in exactly one row.
+2. Amendment to bill, development set (117th and 118th Congresses): applying the Senate amendment to the
+   House-passed bill reproduces the enrolled text in at least 90% of cases, with no false clean (every instruction
+   APPLIED but the text differs), and every instruction not applied carries a reason.
+3. Held out (115th, 116th and 119th): the same, measured with --heldout, not used for tuning.
+
+Texts are compared with spacing removed: the published XML's spacing is typesetting ("35 percent ’" in one file,
+"35 percent’" in the other), not text. A difference is an enrollment change, counted separately because no amendment can
+produce it, only when it is explained: it is typographic (punctuation, hyphens or case); or our text is the Senate's
+inserted text word for word and the enrolled text is not; or congress.gov's record shows a concurrent resolution
+correcting the enrollment. Any other difference counts against the gate, and as a false clean when every instruction
+was applied.
+
+Run scripts/build_m13_set.py first."""
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from lxml import etree  # noqa: E402
+
+from ramseyer.billcompare.amend import APPLIED, TITLE, apply, needs_print, read_printed  # noqa: E402
+from ramseyer.billcompare.compare import compare, normal_text, rebuild, sections  # noqa: E402
+from ramseyer.parse.xmltext import render, render_root  # noqa: E402
+
+VAR = ROOT / "var" / "m13"
+MANIFEST_CORRECTIONS: dict[str, list[str]] = {}
+
+
+def squash(text: str) -> list[str]:
+    """Lines with spacing removed. "SEC.." (an unnumbered section with no heading, as some enrolled files wrap an
+    appropriations Act's opening words, H.R. 3401, 116th) carries no text and is left out."""
+    out = [re.sub(r"\s+", "", line) for line in text.splitlines() if line.strip()]
+    return [x for x in out if x != "SEC.."]
+
+
+def letters(lines: list[str]) -> str:
+    """Letters and digits only, lower case: equal when two texts differ only in punctuation, hyphens or case."""
+    return re.sub(r"[^0-9a-z]", "", "".join(lines).lower())
+
+
+def block_lines(eas_root) -> set[str]:
+    """Every line, spacing removed, of the matter the Senate amendment inserts."""
+    out: set[str] = set()
+    for blk in eas_root.iter("amendment-block"):
+        wrap = etree.Element("bill")
+        body = etree.SubElement(wrap, "legis-body")
+        inner = blk.find("legis-body")
+        for c in (inner if inner is not None else blk):
+            if isinstance(c.tag, str):
+                body.append(etree.fromstring(etree.tostring(c)))
+        try:
+            out |= set(squash(render_root(wrap)))
+        except Exception:
+            pass
+    return out
+
+
+def grade(bill: str) -> dict:
+    eh_p, eas_p, enr_p = (VAR / "xml" / f"{bill}{v}.xml" for v in ("eh", "eas", "enr"))
+    eh, eas = etree.parse(str(eh_p)).getroot(), etree.parse(str(eas_p)).getroot()
+    pdf = VAR / "pdf" / f"{bill}eh.pdf"
+    printed = read_printed(pdf) if needs_print(eas) and pdf.exists() else None
+    t0 = time.time()
+    res = apply(eh, eas, printed)
+    eh_text, enr_text = render(eh_p), render(enr_p)
+    ours = render_root(res.root)
+    got, want = squash(ours), squash(enr_text)
+    row = {"bill": bill, "steps": [s.as_dict() for s in res.steps], "all_applied": res.all_applied,
+           "unexplained": [s.n for s in res.steps if s.status not in (APPLIED, TITLE) and not s.reason]}
+    if got == want:
+        row["result"] = "match"
+    else:
+        senate = block_lines(eas)
+        hunks, explained = [], True
+        corrected = MANIFEST_CORRECTIONS.get(bill) or []
+        for t, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
+            if t == "equal":
+                continue
+            e_side, o_side = want[i1:i2], got[j1:j2]
+            # Explained only three ways; anything else is a difference, and a false clean if every instruction
+            # was applied:
+            if letters(e_side) == letters(o_side):
+                why = "typographic"                  # punctuation, hyphens or case only
+            elif o_side and all(x in senate for x in o_side) and not any(x in senate for x in e_side):
+                # Ours is the Senate's inserted text word for word, and the enrolled text is not: the enrolled bill
+                # departs from what the House agreed to (H.R. 3237, 117th).
+                why = "the Senate's text, enrolled otherwise"
+            elif corrected:
+                why = "enrollment corrected by resolution"
+            else:
+                why = None
+                explained = False
+            if len(hunks) < 6:
+                hunks.append({"why": why or "unexplained", "enrolled": [x[:300] for x in e_side][:3],
+                              "ours": [x[:300] for x in o_side][:3]})
+        row["result"] = "enrollment change" if explained and res.all_applied else "differs"
+        row["hunks"] = hunks
+        row["enrollment_corrections"] = corrected
+    row["false_clean"] = res.all_applied and row["result"] == "differs"
+    # Check 1 on the same pair: the comparison House-passed -> enrolled loses nothing.
+    cmp = compare(eh_text, enr_text)
+    olds = sorted(r.old.index for r in cmp.rows if r.old)
+    news = sorted(r.new.index for r in cmp.rows if r.new)
+    row["lossless"] = (rebuild(cmp) == normal_text(enr_text) and olds == list(range(len(sections(eh_text))))
+                       and news == list(range(len(sections(enr_text)))))
+    row["seconds"] = round(time.time() - t0, 1)
+    return row
+
+
+def effect_check(bills: list[str]) -> tuple[bool, str]:
+    """Check 4: House-passed against enrolled, analyzed against the pinned Code; never drop an instruction."""
+    from ramseyer.billcompare.effect import effect
+    done, bad, instr = 0, [], 0
+    for b in bills:
+        pa, pb = VAR / "xml" / f"{b}eh.xml", VAR / "xml" / f"{b}enr.xml"
+        try:
+            e = effect(pa.name, pa.read_bytes(), pb.name, pb.read_bytes())
+        except Exception as ex:
+            bad.append(f"{b} ({type(ex).__name__})")
+            continue
+        done += 1
+        instr += e["first_instructions"] + e["second_instructions"]
+        if not e["complete"]:
+            bad.append(b)
+    return not bad, f"{done} of {len(bills)} pairs, {instr} instructions" + (f"; incomplete: {', '.join(bad)}" if bad else "")
+
+
+def tools_check(bill: str) -> tuple[bool, str]:
+    """Check 5: the two commands and the app endpoint each write their report folder."""
+    import subprocess
+    import tempfile
+    import threading
+    import urllib.request
+    eh, eas, enr = (VAR / "xml" / f"{bill}{v}.xml" for v in ("eh", "eas", "enr"))
+    exe = [sys.executable, "-m", "ramseyer.cli"]
+    got = []
+    with tempfile.TemporaryDirectory() as t:
+        env = {**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")}
+        r1 = subprocess.run(exe + ["compare", str(eh), str(enr), "--out", f"{t}/c"], capture_output=True, env=env)
+        r2 = subprocess.run(exe + ["amend", str(eh), str(eas), "--out", f"{t}/a"], capture_output=True, env=env)
+        got.append(r1.returncode == 0 and (Path(t) / "c" / "compare.html").exists())
+        got.append(r2.returncode == 0 and (Path(t) / "a" / "amend.html").exists())
+        from ramseyer.app import make_server
+        import ramseyer.analyze as am
+        from types import SimpleNamespace
+        am.resolver = lambda: SimpleNamespace(ix=SimpleNamespace(release_point="-"))
+        srv = make_server(0, Path(t) / "app")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            page = urllib.request.urlopen(base + "/").read().decode()
+            token = page.split('const TOKEN = "')[1].split('"')[0]
+            a, b = eh.read_bytes(), eas.read_bytes()
+            req = urllib.request.Request(f"{base}/compare?a={eh.name}&b={eas.name}&alen={len(a)}&amend=1",
+                                         data=a + b, method="POST", headers={"X-Token": token, "Origin": base})
+            d = json.loads(urllib.request.urlopen(req).read())
+            got.append(urllib.request.urlopen(f"{base}/report/{d['id']}/amend.html").status == 200)
+        except Exception:
+            got.append(False)
+        finally:
+            srv.shutdown()
+    names = ["compare", "amend", "app Compare view"]
+    return all(got), ", ".join(f"{n} {'ok' if g else 'FAILED'}" for n, g in zip(names, got)) + f" (on {bill})"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--heldout", action="store_true", help="measure the held-out Congresses (once per round)")
+    ap.add_argument("--no-effect", action="store_true", help="skip check 4 (the effect comparison, the slow part)")
+    a = ap.parse_args()
+    split = "heldout" if a.heldout else "dev"
+    manifest = json.loads((ROOT / "tests" / "oracle" / "m13_set.json").read_text())
+    MANIFEST_CORRECTIONS.update({r["bill"]: r.get("enrollment_corrections") or [] for r in manifest["bills"]})
+    bills = [r["bill"] for r in manifest["bills"] if r["split"] == split]
+    rows = []
+    for b in bills:
+        try:
+            rows.append(grade(b))
+        except Exception as e:                       # reported, never dropped
+            rows.append({"bill": b, "result": "error", "error": f"{type(e).__name__}: {e}", "false_clean": False,
+                         "lossless": False, "all_applied": False, "steps": [], "unexplained": []})
+    n = len(rows)
+    match = sum(r["result"] == "match" for r in rows)
+    enrol = sum(r["result"] == "enrollment change" for r in rows)
+    fc = [r["bill"] for r in rows if r["false_clean"]]
+    lossless = sum(r["lossless"] for r in rows)
+    unexplained = sum(len(r["unexplained"]) for r in rows)
+    status: dict[str, int] = {}
+    for r in rows:
+        for s in r["steps"]:
+            status[s["status"]] = status.get(s["status"], 0) + 1
+    rate = (match + enrol) / n if n else 0
+    effect_ok, effect_msg = effect_check(bills) if not a.no_effect else (True, "skipped (--no-effect)")
+    tools_ok, tools_msg = tools_check(bills[0])
+    checks = [
+        ("bill to bill: every pair compares with nothing lost", lossless == n, f"{lossless} of {n}"),
+        ("amendment to bill: enrolled text reproduced (match or enrollment change only) >= 90%", rate >= 0.9,
+         f"{match} match + {enrol} enrollment change = {match + enrol} of {n} ({rate:.0%})"),
+        ("no false clean", not fc, f"{len(fc)}" + (f": {', '.join(fc)}" if fc else "")),
+        ("every instruction not applied has a reason", unexplained == 0, f"{unexplained} without"),
+        ("effect comparison: every instruction of both versions appears once", effect_ok, effect_msg),
+        ("ramseyer compare, ramseyer amend and the app's Compare view write their reports", tools_ok, tools_msg),
+    ]
+    out = [f"# M13 gate ({'held out: 115th, 116th, 119th' if a.heldout else 'development: 117th, 118th'})", "",
+           f"Generated {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}; {n} bills where the House agreed to the "
+           "Senate amendment.", "", "| Check | Result | Measured |", "| --- | --- | --- |"]
+    out += [f"| {c} | {'PASS' if ok else 'FAIL'} | {m} |" for c, ok, m in checks]
+    out += ["", "Instruction statuses: " + ", ".join(f"{v} {k}" for k, v in sorted(status.items())), "",
+            "| Bill | Result | Instructions not applied |", "| --- | --- | --- |"]
+    for r in rows:
+        if r["result"] != "match" or not r["all_applied"]:
+            na = "; ".join(f"({s['n']}) {s['status']}: {s['reason']}" for s in r["steps"]
+                           if s["status"] not in (APPLIED, TITLE))
+            out.append(f"| {r['bill']} | {r['result']}{' (' + r.get('error', '') + ')' if r.get('error') else ''} | "
+                       f"{na or '—'} |")
+    out += ["", "## Differences from the enrolled text (spacing removed), for checking by hand", ""]
+    for r in rows:
+        for h in r.get("hunks", []):
+            out.append(f"- {r['bill']} ({r['result']}; {h['why']}): enrolled `{' / '.join(h['enrolled'])[:240] or '(nothing)'}`; "
+                       f"ours `{' / '.join(h['ours'])[:240] or '(nothing)'}`")
+    passed = all(ok for _, ok, _ in checks)
+    out += ["", f"**Gate: {'PASS' if passed else 'FAIL'}**"]
+    name = "m13b" if a.heldout else "m13"
+    (ROOT / "var").mkdir(exist_ok=True)
+    (ROOT / "var" / f"{name}_gate.md").write_text("\n".join(out) + "\n")
+    (ROOT / "var" / f"{name}_report.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
+    print("\n".join(out[:12]))
+    print(f"wrote var/{name}_gate.md")
+    sys.exit(0 if passed else 1)
+
+
+if __name__ == "__main__":
+    main()

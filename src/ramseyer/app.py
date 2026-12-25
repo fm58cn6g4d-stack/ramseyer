@@ -57,7 +57,17 @@ data-p="ledger">Ledger and flags</button><button data-p="list">All instructions<
 <div class="panel" id="p-committee"><iframe id="f-committee" title="Comparative print"></iframe></div>
 <div class="panel" id="p-working"><iframe id="f-working" title="Working redline"></iframe></div>
 <div class="panel" id="p-ripple"><iframe id="f-ripple" title="Ripple graph"></iframe></div>
-</div></main><script>
+</div>
+<h2 style="font-size:1.2rem;margin-top:2.5rem">Compare two versions</h2>
+<div class="muted">Two versions of a bill (for example as introduced and as reported), or a bill and an amendment to it
+(both bill .xml). Runs on this computer only.</div>
+<p><label>First version <input type="file" id="cmpA" accept=".docx,.txt,.md,.xml"></label><br>
+<label>Second version, or the amendment <input type="file" id="cmpB" accept=".docx,.txt,.md,.xml"></label><br>
+<label class="muted"><input type="checkbox" id="cmpAmend"> The second file is an amendment to the first: apply it</label><br>
+<label class="muted"><input type="checkbox" id="cmpEffect"> Also compare each version's effect on current law (slower)</label></p>
+<button id="cmpGo">Compare</button> <span class="muted" id="cmpState"></span>
+<div id="cmpOut" hidden><p id="cmpLine"></p><iframe id="f-cmp" title="Comparison"></iframe></div>
+</main><script>
 const TOKEN = "__TOKEN__";
 let chosen = null;
 const drop = document.getElementById('drop'), file = document.getElementById('file'), go = document.getElementById('go');
@@ -144,6 +154,22 @@ function show(d, reloadAll) {
     esc(d.release_point) + ' · input ' + esc(d.input_hash.slice(0, 12)) + ' · ' + esc(d.generated) + '</p>' +
     '<table><tr><th>Status</th><th>Target</th><th>Instruction</th><th>Why</th></tr>' + rows + '</table>';
 }
+document.getElementById('cmpGo').onclick = async () => {
+  const a = document.getElementById('cmpA').files[0], b = document.getElementById('cmpB').files[0];
+  const st = document.getElementById('cmpState');
+  if (!a || !b) { st.textContent = 'Choose both files.'; return; }
+  st.textContent = 'Comparing…';
+  const body = new Blob([await a.arrayBuffer(), await b.arrayBuffer()]);
+  const q = '?a=' + encodeURIComponent(a.name) + '&b=' + encodeURIComponent(b.name) + '&alen=' + a.size +
+    (document.getElementById('cmpAmend').checked ? '&amend=1' : '') + (document.getElementById('cmpEffect').checked ? '&effect=1' : '');
+  const r = await fetch('/compare' + q, {method: 'POST', headers: {'X-Token': TOKEN}, body});
+  const d = await r.json();
+  if (!r.ok) { st.innerHTML = '<span class="err">' + esc(d.error) + '</span>'; return; }
+  st.textContent = 'Done.';
+  document.getElementById('cmpOut').hidden = false;
+  document.getElementById('cmpLine').innerHTML = esc(d.summary) + ' · <span class="muted">Report folder: ' + esc(d.folder) + '</span>';
+  document.getElementById('f-cmp').src = '/report/' + d.id + '/' + d.page + '?t=' + Date.now();
+};
 async function status() {
   const r = await fetch('/status', {headers: {'X-Token': TOKEN}}); const d = await r.json(); const u = document.getElementById('update');
   if (d.updating) { u.hidden = false; u.innerHTML = 'Updating the copy of the Code to ' + esc(d.updating) +
@@ -237,7 +263,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
             if len(parts) == 4 and parts[1] == "report" and parts[2].isalnum() and \
                     parts[3] in ("comparative.html", "comparative-working.html", "comparative.docx", "ripple.html",
                                  "ledger.csv", "flags.json", "summary.html", "run.log", "ir.json",
-                                 "decisions.json"):
+                                 "decisions.json", "compare.html", "compare.json", "amend.html", "amend.json",
+                                 "amended.txt"):
                 path = root / parts[2] / parts[3]
                 if path.exists():
                     kind = "text/html; charset=utf-8" if parts[3].endswith(".html") else \
@@ -250,7 +277,7 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
 
         def do_POST(self):
             if not self._local() or not self._same_origin() or self.headers.get("X-Token") != token or \
-                    self.path.split("?")[0] not in ("/analyze", "/decide", "/update"):
+                    self.path.split("?")[0] not in ("/analyze", "/decide", "/update", "/compare"):
                 return self._send(403, json.dumps({"error": "not allowed"}).encode(), "application/json")
             if self.path == "/update":
                 if not job["updating"]:
@@ -259,6 +286,8 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                 return self._send(200, b"{}", "application/json")
             if self.path == "/decide":
                 return self._decide()
+            if self.path.startswith("/compare"):
+                return self._compare()
             from urllib.parse import parse_qs, urlparse
             query = parse_qs(urlparse(self.path).query)
             name = query.get("name", ["draft.txt"])[0]
@@ -280,6 +309,48 @@ def make_server(port: int = 0, root: Path | None = None) -> ThreadingHTTPServer:
                 drafts.pop(next(iter(drafts)))
             write_report(a, root / rid)
             self._send(200, json.dumps(result(a, rid), ensure_ascii=False).encode(), "application/json")
+
+        def _compare(self):
+            """Compare two versions, or apply an amendment to a bill (M13); the report goes to its own folder."""
+            import hashlib
+            from urllib.parse import parse_qs, urlparse
+
+            from ramseyer.billcompare import report as rep
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            try:
+                alen = int(q.get("alen", "-1"))
+                if not 0 <= alen <= len(data):
+                    raise ValueError("bad request")
+                a, b = data[:alen], data[alen:]
+                na, nb = q.get("a", "first.txt"), q.get("b", "second.txt")
+                rid = "c" + hashlib.sha256(data + repr(sorted(q.items())).encode()).hexdigest()[:15]
+                folder = root / rid
+                if q.get("amend"):
+                    res, cmp, after, meta = rep.amend_files(na, a, nb, b)
+                    rep.write_amend(res, cmp, after, meta, folder)
+                    page = "amend.html"
+                    summary = "Instructions: " + ", ".join(f"{v} {k.replace('_', ' ').lower()}"
+                                                          for k, v in sorted(res.counts().items()))
+                    if meta["needs_print"]:
+                        summary += " (page-and-line instructions need the printed bill: use ramseyer amend --print)"
+                else:
+                    cmp, meta = rep.compare_files(na, a, nb, b)
+                    rep.write(cmp, meta, folder)
+                    page = "compare.html"
+                    summary = "Sections: " + ", ".join(f"{v} {k}" for k, v in sorted(cmp.counts().items()))
+                if q.get("effect"):
+                    from ramseyer.billcompare.effect import effect, effect_html
+                    e = effect(na, a, nb, b) if not q.get("amend") else None
+                    if e is not None:
+                        p = folder / page
+                        p.write_text(p.read_text().replace("<div class=\"counts\">", effect_html(e)
+                                                           + "<div class=\"counts\">", 1))
+                        summary += " · effect: " + ", ".join(f"{v} {k}" for k, v in sorted(e["counts"].items()))
+            except ValueError as e:
+                return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
+            self._send(200, json.dumps({"id": rid, "page": page, "summary": summary, "folder": str(folder)}
+                                       ).encode(), "application/json")
 
         def _decide(self):
             """Apply one review decision at once: save it in decisions.json beside the report and re-run."""
