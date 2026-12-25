@@ -2,7 +2,12 @@
 the Senate amendment (`eah`) published, and whose congress.gov action record shows the House agreeing to the Senate
 amendment (no conference, no further amendment). Lists them from GovInfo, downloads the House-passed
 (`eh`), `eas` and `enr` XML (and the `eh` PDF, for page-and-line amendments) under var/m13/, and writes the manifest
-tests/oracle/m13_set.json with the split: dev = 117th and 118th Congresses; held out = 115th, 116th and 119th.
+tests/oracle/m13_set.json: development = 115th to 119th Congresses (the first round's held-out Congresses, 115th,
+116th and 119th, were looked at and joined development in the second round).
+
+With --sealed, builds the second round's sealed set instead, the 113th and 114th Congresses, into
+tests/oracle/m13_sealed.json. Build it only once the round's fixes are finished, and measure it once with
+`m13_gate.py --sealed`, without reading its cases first.
 
 Needs API_DATA_GOV_KEY (in .env or the environment)."""
 from __future__ import annotations
@@ -21,7 +26,9 @@ from lxml import etree
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 VAR = ROOT / "var" / "m13"
-CONGRESSES = {"115": "heldout", "116": "heldout", "117": "dev", "118": "dev", "119": "heldout"}
+DEV = {"115": "dev", "116": "dev", "117": "dev", "118": "dev", "119": "dev"}
+SEALED = {"113": "sealed", "114": "sealed"}
+CONGRESSES = DEV
 
 
 def key() -> str:
@@ -38,7 +45,7 @@ def key() -> str:
 def versions(ver: str, k: str) -> set[str]:
     out, mark = set(), "*"
     while mark:
-        u = (f"https://api.govinfo.gov/collections/BILLS/2015-01-01T00:00:00Z?offsetMark={urllib.parse.quote(mark)}"
+        u = (f"https://api.govinfo.gov/collections/BILLS/{SINCE}?offsetMark={urllib.parse.quote(mark)}"
              f"&pageSize=1000&billVersion={ver}&api_key={k}")
         d = json.load(urllib.request.urlopen(u, timeout=120))
         for p in d["packages"]:
@@ -89,7 +96,14 @@ def concurrence(texts: list[str]) -> str | None:
     return hits[0] if hits else None
 
 
+SINCE = "2015-01-01T00:00:00Z"
+
+
 def main() -> None:
+    global CONGRESSES, SINCE
+    sealed = "--sealed" in sys.argv[1:]
+    if sealed:
+        CONGRESSES, SINCE = SEALED, "2013-01-01T00:00:00Z"
     k = key()
     eas, enr, eah = versions("eas", k), versions("enr", k), versions("eah", k)
     bills = sorted(eas & enr - eah)
@@ -121,10 +135,10 @@ def main() -> None:
         rows.append({"bill": b, "congress": int(b[:3]), "split": CONGRESSES[b[:3]], "concurred": how[:200],
                      "enrollment_corrections": corrections})
     out = {"source": "GovInfo BILLS collection: eas and enr published, no eah", "built": time.strftime("%Y-%m-%d"),
-           "counts": {s: sum(r["split"] == s for r in rows) for s in ("dev", "heldout")},
+           "counts": {s: sum(r["split"] == s for r in rows) for s in sorted(set(CONGRESSES.values()))},
            "excluded_amended_back": len(eas & enr & eah),
            "excluded_no_concurrence_action": not_concurred, "not_downloaded": missing, "bills": rows}
-    (ROOT / "tests" / "oracle" / "m13_set.json").write_text(json.dumps(out, indent=1) + "\n")
+    (ROOT / "tests" / "oracle" / ("m13_sealed.json" if sealed else "m13_set.json")).write_text(json.dumps(out, indent=1) + "\n")
     print(out["counts"], "amended back (excluded):", out["excluded_amended_back"], "no concurrence action:",
           len(not_concurred), "not downloaded:", len(missing))
 

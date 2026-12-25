@@ -140,3 +140,96 @@ def test_quoted_unit_is_not_the_bills_own():
                             "<text>Quoted lorem.</text></subsection></quoted-block></section></legis-body></bill>")
     r = apply(bill, eas(ins("In section 3, strike subsection (f).")))
     assert r.steps[0].status == NOT_FOUND and "Quoted lorem." in render_root(r.root)
+
+
+TOC_BILL = """<bill><legis-body>
+<section id="s1"><enum>1.</enum><header>Short title; table of contents</header><toc>
+<toc-entry idref="s1" level="section">Sec. 1. Short title; table of contents.</toc-entry>
+<toc-entry idref="t1" level="title">Title I—Lorem</toc-entry>
+<toc-entry idref="s101" level="section">Sec. 101. Ipsum.</toc-entry>
+<toc-entry idref="t2" level="title">Title II—Dolor</toc-entry>
+<toc-entry idref="s201" level="section">Sec. 201. Sit.</toc-entry></toc></section>
+<title id="t1"><enum>I</enum><header>Lorem</header><section id="s101"><enum>101.</enum><header>Ipsum</header><text>Amet. Section 201 of this Act applies.</text></section></title>
+<title id="t2"><enum>II</enum><header>Dolor</header><section id="s201"><enum>201.</enum><header>Sit</header><text>Elit.</text></section></title>
+</legis-body></bill>"""
+
+
+def test_conforming_warnings_after_a_strike():
+    """Striking title II leaves its contents entries and a reference to section 201: both are warned about,
+    neither is changed (H.R. 589, 115th)."""
+    r = apply(etree.fromstring(TOC_BILL), eas(ins("Strike title II.")))
+    assert r.steps[0].status == APPLIED
+    msgs = [w["message"] for w in r.warnings]
+    assert any("Title II—Dolor" in m for m in msgs) and any("Sec. 201. Sit." in m for m in msgs)
+    assert any("Section 201 of this Act" in m for m in msgs)
+    assert "Sec. 201. Sit." in render_root(r.root)          # the entry stays: the amendment does not say to change it
+
+
+def test_numbering_warning_and_none_for_the_bill_as_it_was():
+    r = apply(etree.fromstring(BILL), eas(ins("Strike section 2.")))
+    assert [w["kind"] for w in r.warnings] == ["numbering"] and "section 2 expected" in r.warnings[0]["message"]
+    r = apply(etree.fromstring(BILL), eas(ins("Strike section 3.")))
+    assert r.warnings == []                                  # 1, 2: still in order
+
+
+def test_no_warning_for_the_amendments_own_drafting():
+    """A whole-bill replacement's own numbering is the Senate's drafting, not something left to conform."""
+    r = apply(etree.fromstring(BILL), eas(ins("Strike all after the enacting clause and insert the following:"),
+                                          blk("<legis-body><section><enum>1.</enum><header>A</header><text>B.</text>"
+                                              "</section><section><enum>3.</enum><header>C</header><text>D.</text>"
+                                              "</section></legis-body>")))
+    assert r.warnings == [] and "ramseyer-inserted" not in etree.tostring(r.root, encoding=str)
+
+
+def test_strike_whole_lines_and_insert():
+    """"On page 2, strike lines 3 through 4 and insert": the struck lines are exactly subsection (b) (H.R. 4227)."""
+    r, t = run(ins("On page 2, strike lines 3 through 4 and insert the following:"),
+               blk("<subsection><enum>(b)</enum><header>Nova</header><text>Lex nova.</text></subsection>"),
+               printed=PRINT)
+    assert r.steps[0].status == APPLIED and "Lex nova." in t and "Adipiscing" not in t and "Do eiusmod" in t
+
+
+def test_struck_lines_that_are_not_whole_provisions_are_not_placed():
+    r, t = run(ins("On page 2, strike lines 2 through 3."), printed=PRINT)
+    assert r.steps[0].status == AMBIGUOUS and "sit amet" in t
+
+
+def test_strike_through_the_matter_following_a_line():
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><subsection><enum>(a)</enum>"
+                            "<text>Ipsum.</text></subsection><subsection><enum>(b)</enum><header>Clerical</header><text>"
+                            "The table is amended by adding the following:</text><quoted-block><toc><toc-entry>Sec. 9. "
+                            "Dolor.</toc-entry></toc></quoted-block></subsection></section></legis-body></bill>")
+    p = printed_of({(1, 1): "SECTION 1. LOREM. (a) Ipsum.", (1, 2): "(b) CLERICAL.—The table is amended by",
+                    (1, 3): "adding the following:"})
+    r = apply(bill, eas(ins("On page 1, strike line 2 and all that follows through the end of the matter following "
+                            "line 3 and insert the following:"),
+                        blk("<subsection><enum>(b)</enum><header>New</header><text>Amet.</text></subsection>")), p)
+    t = render_root(r.root)
+    assert r.steps[0].status == APPLIED and "Dolor" not in t and "Amet." in t and t.count("(b)") == 1
+
+
+def test_insert_after_a_line_by_the_numbering():
+    """No paragraph ends at the line, but subsection (b) does, and the block inserts (c): it goes after (b)."""
+    r, t = run(ins("On page 2, after line 4, insert the following:"),
+               blk("<paragraph><enum>(c)</enum><header>Nova</header><text>Lex nova.</text></paragraph>"),
+               printed=PRINT)
+    assert r.steps[0].status == APPLIED and t.index("Lex nova.") < t.index("Do eiusmod")
+    r, t = run(ins("On page 2, after line 4, insert the following:"),
+               blk("<paragraph><enum>(e)</enum><text>Lex nova.</text></paragraph>"), printed=PRINT)
+    assert r.steps[0].status == AMBIGUOUS                    # (e) does not follow (b)
+
+
+def test_bare_anchor_word_and_capitals():
+    r, t = run(ins("On page 2, line 1, insert <added-phrase>not</added-phrase> after shall."), printed=PRINT)
+    assert r.steps[0].status == APPLIED and "shall not sit" in t
+    r, t = run(ins("On page 2, line 3, strike <deleted-phrase>CONSECTETUR</deleted-phrase> and insert "
+                   "<added-phrase>Elit</added-phrase>."), printed=PRINT)
+    assert r.steps[0].status == APPLIED and "Elit" in t
+
+
+def test_words_directly_in_the_body_are_rendered():
+    """An appropriations Act's opening words sit in the body outside any provision; they are never dropped."""
+    r, t = run(ins("Strike all after the enacting clause and insert the following:"),
+               blk("<continuation-text>The following sums are lorem, namely:</continuation-text><title><enum>I</enum>"
+                   "<header>Ipsum</header><section><enum>101.</enum><text>Dolor.</text></section></title>"))
+    assert t.startswith("The following sums are lorem, namely:")

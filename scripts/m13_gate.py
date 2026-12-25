@@ -6,7 +6,7 @@ var/m13_report.json.
 2. Amendment to bill, development set (117th and 118th Congresses): applying the Senate amendment to the
    House-passed bill reproduces the enrolled text in at least 90% of cases, with no false clean (every instruction
    APPLIED but the text differs), and every instruction not applied carries a reason.
-3. Held out (115th, 116th and 119th): the same, measured with --heldout, not used for tuning.
+3. Sealed (113th and 114th, second round): the same, measured once with --sealed, its cases not read before.
 
 Texts are compared with spacing removed: the published XML's spacing is typesetting ("35 percent ’" in one file,
 "35 percent’" in the other), not text. A difference is an enrollment change, counted separately because no amendment can
@@ -79,12 +79,14 @@ def grade(bill: str) -> dict:
     ours = render_root(res.root)
     got, want = squash(ours), squash(enr_text)
     row = {"bill": bill, "steps": [s.as_dict() for s in res.steps], "all_applied": res.all_applied,
+           "warnings": [w["message"] for w in res.warnings],
            "unexplained": [s.n for s in res.steps if s.status not in (APPLIED, TITLE) and not s.reason]}
     if got == want:
         row["result"] = "match"
     else:
         senate = block_lines(eas)
-        hunks, explained = [], True
+        hunks, explained, flagged = [], True, False
+        warned = [letters([x]) for w in res.warnings for x in w["lines"]]
         corrected = MANIFEST_CORRECTIONS.get(bill) or []
         for t, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
             if t == "equal":
@@ -99,6 +101,14 @@ def grade(bill: str) -> dict:
                 # enrolled bill departs from what the House agreed to (H.R. 3237, 117th). Both sides must have
                 # text: a pure insertion or deletion is not explained this way (review of #40).
                 why = "the Senate's text, enrolled otherwise"
+            elif o_side and all(letters([x]) in warned for x in o_side) and all(
+                    any(re.sub(r"[0-9]", "", letters([e])) == re.sub(r"[0-9]", "", letters([o])) for o in o_side)
+                    for e in e_side):
+                # Every line of ours is one a conforming-change warning names (a contents entry for a struck title,
+                # a section left out of order), and the enrolled text in its place is nothing or the same line
+                # with other numbers: the clerk conformed it, and the tool told the reader to.
+                why = "flagged by a conforming-change warning"
+                flagged = True
             else:
                 # Not explained. A correction resolution in the record is noted, but it does not excuse the hunk:
                 # its content is not checked against the resolution's text (review of #40).
@@ -107,7 +117,8 @@ def grade(bill: str) -> dict:
             if len(hunks) < 6:
                 hunks.append({"why": why, "enrolled": [x[:300] for x in e_side][:3],
                               "ours": [x[:300] for x in o_side][:3]})
-        row["result"] = ("enrollment change" if explained and res.all_applied else
+        row["result"] = ("flagged" if explained and flagged and res.all_applied else
+                         "enrollment change" if explained and res.all_applied else
                          "differs, corrected by resolution" if corrected and res.all_applied else "differs")
         row["hunks"] = hunks
         row["enrollment_corrections"] = corrected
@@ -182,11 +193,11 @@ def tools_check(bill: str) -> tuple[bool, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--heldout", action="store_true", help="measure the held-out Congresses (once per round)")
+    ap.add_argument("--sealed", action="store_true", help="measure the sealed set, 113th and 114th (once)")
     ap.add_argument("--no-effect", action="store_true", help="skip check 4 (the effect comparison, the slow part)")
     a = ap.parse_args()
-    split = "heldout" if a.heldout else "dev"
-    manifest = json.loads((ROOT / "tests" / "oracle" / "m13_set.json").read_text())
+    split = "sealed" if a.sealed else "dev"
+    manifest = json.loads((ROOT / "tests" / "oracle" / ("m13_sealed.json" if a.sealed else "m13_set.json")).read_text())
     MANIFEST_CORRECTIONS.update({r["bill"]: r.get("enrollment_corrections") or [] for r in manifest["bills"]})
     bills = [r["bill"] for r in manifest["bills"] if r["split"] == split]
     rows = []
@@ -199,6 +210,7 @@ def main() -> None:
     n = len(rows)
     match = sum(r["result"] == "match" for r in rows)
     enrol = sum(r["result"] == "enrollment change" for r in rows)
+    flagged = [r["bill"] for r in rows if r["result"] == "flagged"]
     fc = [r["bill"] for r in rows if r["false_clean"]]
     lossless = sum(r["lossless"] for r in rows)
     unexplained = sum(len(r["unexplained"]) for r in rows)
@@ -213,12 +225,14 @@ def main() -> None:
         ("bill to bill: every pair compares with nothing lost", lossless == n, f"{lossless} of {n}"),
         ("amendment to bill: enrolled text reproduced (match or enrollment change only) >= 90%", rate >= 0.9,
          f"{match} match + {enrol} enrollment change = {match + enrol} of {n} ({rate:.0%})"),
-        ("no false clean", not fc, f"{len(fc)}" + (f": {', '.join(fc)}" if fc else "")),
+        ("no false clean (a difference a conforming-change warning names is flagged, not a false clean)", not fc,
+         f"{len(fc)}" + (f": {', '.join(fc)}" if fc else "") + f"; flagged {len(flagged)}"
+         + (f": {', '.join(flagged)}" if flagged else "")),
         ("every instruction not applied has a reason", unexplained == 0, f"{unexplained} without"),
         ("effect comparison: every instruction of both versions appears once", effect_ok, effect_msg),
         ("ramseyer compare, ramseyer amend and the app's Compare view write their reports", tools_ok, tools_msg),
     ]
-    out = [f"# M13 gate ({'held out: 115th, 116th, 119th' if a.heldout else 'development: 117th, 118th'})", "",
+    out = [f"# M13 gate ({'sealed: 113th, 114th' if a.sealed else 'development: 115th to 119th'})", "",
            f"Generated {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}; {n} bills where the House agreed to the "
            "Senate amendment.", "", "| Check | Result | Measured |", "| --- | --- | --- |"]
     out += [f"| {c} | {'PASS' if ok else 'FAIL'} | {m} |" for c, ok, m in checks]
@@ -237,7 +251,7 @@ def main() -> None:
                        f"ours `{' / '.join(h['ours'])[:240] or '(nothing)'}`")
     passed = all(ok for _, ok, _ in checks)
     out += ["", f"**Gate: {'PASS' if passed else 'FAIL'}**"]
-    name = "m13b" if a.heldout else "m13"
+    name = "m13s" if a.sealed else "m13"
     (ROOT / "var").mkdir(exist_ok=True)
     (ROOT / "var" / f"{name}_gate.md").write_text("\n".join(out) + "\n")
     (ROOT / "var" / f"{name}_report.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))

@@ -107,17 +107,25 @@ def write_amend(res, cmp, after: str, meta: dict, folder: Path) -> list[Path]:
              "<table style='border-collapse:collapse;font:.92rem system-ui' border=1 cellpadding=6><tr><th>#</th>"
              f"<th>Status</th><th>Instruction</th><th>Reason</th></tr>{rows}</table>"
              + ("" if res.all_applied else "<p><b>Not every instruction was carried out.</b> The text below leaves "
-                "the bill as it was wherever an instruction was not applied.</p>"))
+                "the bill as it was wherever an instruction was not applied.</p>")
+             + ("" if not res.warnings else
+                f"<h2 style='font:600 1.1rem system-ui'>Conforming changes to check ({len(res.warnings)})</h2>"
+                "<p>The amendment left these, and they are not changed here, because its text does not say how. "
+                "An enrolling clerk usually conforms them.</p><ul>"
+                + "".join(f"<li>{h.escape(w['message'])}</li>" for w in res.warnings) + "</ul>"))
     page = html_page.page(cmp, meta).replace("<div class=\"counts\">", table + "<div class=\"counts\">", 1)
     page = re.sub(r"<h1>.*?</h1>", f"<h1>{h.escape(meta['bill'])} with {h.escape(meta['amendment'])} applied</h1>",
                   page, count=1, flags=re.S)
     files = {"amend.html": page, "amended.txt": after,
              "amend.json": json.dumps({**meta, "instructions": [s.as_dict() for s in res.steps],
+                                       "conforming_warnings": [{"kind": w["kind"], "message": w["message"]}
+                                                               for w in res.warnings],
                                        "sections": cmp.counts()}, indent=1, ensure_ascii=False),
              "run.log": "\n".join([f"ramseyer {meta['version']}", f"python {platform.python_version()}",
                                    f"generated {meta['generated']}", f"bill {meta['bill']} sha256 {meta['bill_hash']}",
                                    f"amendment {meta['amendment']} sha256 {meta['amendment_hash']}",
-                                   f"print sha256 {meta['print_hash']}", f"instructions: {counts}"]) + "\n"}
+                                   f"print sha256 {meta['print_hash']}", f"instructions: {counts}",
+                                   f"conforming-change warnings: {len(res.warnings)}"]) + "\n"}
     out = []
     for name, body in files.items():
         (folder / name).write_text(body)
