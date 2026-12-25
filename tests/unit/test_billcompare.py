@@ -1,5 +1,5 @@
 """M13 bill-to-bill comparison: alignment, word redline, lossless rebuild. Statute-free synthetic text."""
-from ramseyer.billcompare.compare import compare, normal_text, rebuild, sections, word_ops, _apply
+from ramseyer.billcompare.compare import compare, normal_text, rebuild, rebuild_old, sections, word_ops, _apply
 
 A = ("SEC. 1. SHORT TITLE.\nThis Act may be cited as the Lorem Act.\nSEC. 2. DEFINITIONS.\n(a) In general.—The term x "
      "means y.\nSEC. 3. GRANTS.\nThe Secretary shall make grants.\nSEC. 4. REPORT.\nNot later than 1 year, report.")
@@ -15,6 +15,7 @@ def kinds(c):
 def test_rebuild_is_exact():
     c = compare(A, B)
     assert rebuild(c) == normal_text(B)
+    assert rebuild_old(c) == normal_text(A)               # both ways (review of #40)
 
 
 def test_every_section_once():

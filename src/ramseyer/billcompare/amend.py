@@ -139,7 +139,7 @@ def _enum(el) -> str:
 
 def _find(body, tag: str, enum: str, within=None) -> list:
     scope = within if within is not None else body
-    return [e for e in scope.iter(tag) if _enum(e) == enum
+    return [e for e in scope.iter(tag) if e is not scope and _enum(e) == enum
             and not any(a.tag in ("quoted-block", "amendment-block") for a in e.iterancestors())]
 
 
@@ -147,7 +147,8 @@ def _locate(body, path: list[tuple[str, str]]):
     """The one element at a path such as [("section", "2"), ("subsection", "c")]; (element, None) or (None, why)."""
     cur = None
     for tag, enum in path:
-        found = _find(body, tag, enum, cur) if cur is None else [e for e in cur.iter(tag) if _enum(e) == enum]
+        # Quoted matter (a Code subsection the bill inserts) is never the bill's own unit, at any step (review of #40).
+        found = _find(body, tag, enum, cur)
         if not found:
             return None, f"{tag} {enum} is not in the bill"
         if len(found) > 1:
@@ -336,10 +337,13 @@ def _window(body, printed: Printed, page: int, lines: tuple[int, int]):
         for k in range(size):
             m[a + k] = b + k
     hit = [m[i] for i in want if i in m]
-    if len(hit) * 2 < len(want):
-        return None, "the printed lines could not be matched to the bill's text", flat, pieces, toks
-    lo, hi = max(min(hit) - 1, 0), min(max(hit) + 1, len(toks) - 1)
-    return (toks[lo][0], toks[hi][1], min(hit), max(hit)), None, flat, pieces, toks
+    # The matched words must cover one short passage of the bill: no longer than the printed lines plus two words
+    # (a print has words the XML lacks, "SEC.", and glues a heading to its text, "DOLOR.—The"). Scattered matches
+    # would stretch the window over other provisions (review of #40).
+    if len(hit) * 2 < len(want) or hit[-1] - hit[0] + 1 > len(want) + 2:
+        return None, "the printed lines do not match one passage of the bill's text", flat, pieces, toks
+    lo, hi = hit[0], hit[-1]
+    return (toks[lo][0], toks[hi][1], lo, hi), None, flat, pieces, toks
 
 
 def _pat(phrase: str) -> str:

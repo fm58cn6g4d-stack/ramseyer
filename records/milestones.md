@@ -1776,7 +1776,8 @@ enrollment change, which no amendment can produce, only when it is one of these:
 
 - typographic: punctuation, hyphens or case;
 - our text is the Senate's inserted text word for word, and the enrolled text is not;
-- the record shows a concurrent resolution correcting the enrollment.
+
+A concurrent resolution correcting the enrollment is noted in the report but excuses nothing.
 
 **Gate, development set** (`scripts/m13_gate.py` -> `var/m13_gate.md`): **PASS**.
 
@@ -1830,7 +1831,27 @@ measured only; the held-out cases were not used for tuning.
   | False clean | 2: H.R. 589 (115th) and H.R. 5334 (119th) |
   | Instruction statuses | 93 APPLIED, 2 AMBIGUOUS, 2 NOT_FOUND, 10 NOT_READ |
 
-  Both false cleans are the enrolling clerk's conforming changes after a strike. H.R. 589: "Strike title IV.", and
+- *Third measurement, after review of #40* (not a clean held-out number either). The reviewer found three ways an
+  instruction could be reported APPLIED while doing the wrong thing, or a difference excused without evidence. All
+  three are fixed:
+  - a page-and-line window could stretch across sections on scattered word matches;
+  - "In section 3, strike subsection (f)" could delete a quoted Code subsection;
+  - a correction resolution in the record excused every difference in that bill, unchecked against the
+    resolution's content. It now excuses nothing.
+
+  The "Senate's text" rule also no longer covers pure insertions or deletions, and the bill-to-bill check now
+  rebuilds both versions, not only the second.
+
+  | Check | Measured |
+  | --- | --- |
+  | Bill to bill | 91 of 91 |
+  | Enrolled text reproduced | 72 match + 7 = 79 of 91 (87%) |
+  | False clean | 3: H.R. 589 (115th), H.R. 2157 (116th) and H.R. 5334 (119th) |
+
+  H.R. 2157 was counted as an enrollment change in the second measurement only because H. Con. Res. 45 corrected
+  its enrollment. Development is unchanged: 26 of 27, 0 false clean.
+
+  Two of the false cleans, H.R. 589 and H.R. 5334, are the enrolling clerk's conforming changes after a strike. H.R. 589: "Strike title IV.", and
   the clerk also dropped title IV's entries from the table of contents. H.R. 5334: "Strike section 1 and insert",
   and the clerk renumbered the rest. Applying the instruction as written leaves those entries and numbers. The
   shortfall below 90% is mostly page-and-line forms in the 115th Congress, which the development set (one

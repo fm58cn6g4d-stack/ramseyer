@@ -120,3 +120,23 @@ def test_after_line_insert_block():
                blk("<subsection><enum>(d)</enum><header>Nova</header><text>Novum.</text></subsection>"), printed=PRINT)
     assert r.steps[0].status == APPLIED
     assert t.index("Novum.") < t.index("Do eiusmod")        # after (b), which ends on line 4
+
+
+def test_scattered_matches_do_not_stretch_the_window():
+    """Review of #40: a printed line whose words match scattered places must not reach another section."""
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><text>The secretary shall alpha.</text>"
+                            "</section><section><enum>2.</enum><text>Other beta words.</text></section><section>"
+                            "<enum>3.</enum><text>The delta clause.</text></section></legis-body></bill>")
+    p = printed_of({(2, 4): "secretary zzz qqq delta"})
+    r = apply(bill, eas(ins("On page 2, line 4, strike <deleted-phrase>beta</deleted-phrase> and insert "
+                            "<added-phrase>gamma</added-phrase>.")), p)
+    assert r.steps[0].status == NOT_FOUND and "beta" in render_root(r.root)
+
+
+def test_quoted_unit_is_not_the_bills_own():
+    """Review of #40: "In section 3, strike subsection (f)" must not delete a quoted Code (f) inside section 3."""
+    bill = etree.fromstring("<bill><legis-body><section><enum>3.</enum><text>Section 9 of the Ipsum Act is amended "
+                            "by adding at the end the following:</text><quoted-block><subsection><enum>(f)</enum>"
+                            "<text>Quoted lorem.</text></subsection></quoted-block></section></legis-body></bill>")
+    r = apply(bill, eas(ins("In section 3, strike subsection (f).")))
+    assert r.steps[0].status == NOT_FOUND and "Quoted lorem." in render_root(r.root)

@@ -11,8 +11,8 @@ var/m13_report.json.
 Texts are compared with spacing removed: the published XML's spacing is typesetting ("35 percent ’" in one file,
 "35 percent’" in the other), not text. A difference is an enrollment change, counted separately because no amendment can
 produce it, only when it is explained: it is typographic (punctuation, hyphens or case); or our text is the Senate's
-inserted text word for word and the enrolled text is not; or congress.gov's record shows a concurrent resolution
-correcting the enrollment. Any other difference counts against the gate, and as a false clean when every instruction
+inserted text word for word and the enrolled text in its place is not. A concurrent resolution correcting the
+enrollment, in congress.gov's record, is noted but excuses nothing. Any other difference counts against the gate, and as a false clean when every instruction
 was applied.
 
 Run scripts/build_m13_set.py first."""
@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from lxml import etree  # noqa: E402
 
 from ramseyer.billcompare.amend import APPLIED, TITLE, apply, needs_print, read_printed  # noqa: E402
-from ramseyer.billcompare.compare import compare, normal_text, rebuild, sections  # noqa: E402
+from ramseyer.billcompare.compare import compare, normal_text, rebuild, rebuild_old, sections  # noqa: E402
 from ramseyer.parse.xmltext import render, render_root  # noqa: E402
 
 VAR = ROOT / "var" / "m13"
@@ -94,27 +94,31 @@ def grade(bill: str) -> dict:
             # was applied:
             if letters(e_side) == letters(o_side):
                 why = "typographic"                  # punctuation, hyphens or case only
-            elif o_side and all(x in senate for x in o_side) and not any(x in senate for x in e_side):
-                # Ours is the Senate's inserted text word for word, and the enrolled text is not: the enrolled bill
-                # departs from what the House agreed to (H.R. 3237, 117th).
+            elif e_side and o_side and all(x in senate for x in o_side) and not any(x in senate for x in e_side):
+                # Ours is the Senate's inserted text word for word, and the enrolled text in its place is not: the
+                # enrolled bill departs from what the House agreed to (H.R. 3237, 117th). Both sides must have
+                # text: a pure insertion or deletion is not explained this way (review of #40).
                 why = "the Senate's text, enrolled otherwise"
-            elif corrected:
-                why = "enrollment corrected by resolution"
             else:
-                why = None
+                # Not explained. A correction resolution in the record is noted, but it does not excuse the hunk:
+                # its content is not checked against the resolution's text (review of #40).
+                why = "unexplained" + ("; the record shows an enrollment correction" if corrected else "")
                 explained = False
             if len(hunks) < 6:
-                hunks.append({"why": why or "unexplained", "enrolled": [x[:300] for x in e_side][:3],
+                hunks.append({"why": why, "enrolled": [x[:300] for x in e_side][:3],
                               "ours": [x[:300] for x in o_side][:3]})
-        row["result"] = "enrollment change" if explained and res.all_applied else "differs"
+        row["result"] = ("enrollment change" if explained and res.all_applied else
+                         "differs, corrected by resolution" if corrected and res.all_applied else "differs")
         row["hunks"] = hunks
         row["enrollment_corrections"] = corrected
-    row["false_clean"] = res.all_applied and row["result"] == "differs"
+    # A bill whose record shows an enrollment correction is not reproduced, and is listed with the false cleans
+    # (it counts against check 3 too): what the resolution changed is not checked (review of #40).
+    row["false_clean"] = res.all_applied and row["result"].startswith("differs")
     # Check 1 on the same pair: the comparison House-passed -> enrolled loses nothing.
     cmp = compare(eh_text, enr_text)
     olds = sorted(r.old.index for r in cmp.rows if r.old)
     news = sorted(r.new.index for r in cmp.rows if r.new)
-    row["lossless"] = (rebuild(cmp) == normal_text(enr_text) and olds == list(range(len(sections(eh_text))))
+    row["lossless"] = (rebuild(cmp) == normal_text(enr_text) and rebuild_old(cmp) == normal_text(eh_text) and olds == list(range(len(sections(eh_text))))
                        and news == list(range(len(sections(enr_text)))))
     row["seconds"] = round(time.time() - t0, 1)
     return row

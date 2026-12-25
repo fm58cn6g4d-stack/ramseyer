@@ -11,7 +11,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from ramseyer.billcompare import html as html_page
-from ramseyer.billcompare.compare import Comparison, compare, normal_text, rebuild
+from ramseyer.billcompare.compare import Comparison, compare, normal_text, rebuild, rebuild_old
 
 
 def _version() -> str:
@@ -33,7 +33,8 @@ def compare_files(old_name: str, old: bytes, new_name: str, new: bytes) -> tuple
             "new_hash": hashlib.sha256(new).hexdigest(), "version": _version(),
             "generated": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "seconds": round(time.time() - t0, 2)}
     # The comparison must rebuild the second version exactly; if it ever does not, say so rather than show it.
-    meta["lossless"] = rebuild(cmp) == normal_text(cmp.new_text)
+    meta["lossless"] = (rebuild(cmp) == normal_text(cmp.new_text)
+                        and rebuild_old(cmp) == normal_text(cmp.old_text))
     if not meta["lossless"]:
         raise ValueError("the comparison does not rebuild the second version exactly; not written (a bug: please "
                          "report it with both files)")

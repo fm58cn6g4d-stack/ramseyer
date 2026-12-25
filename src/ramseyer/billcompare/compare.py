@@ -264,6 +264,18 @@ def rebuild(cmp: Comparison) -> str:
     return "\n".join(out)
 
 
+def rebuild_old(cmp: Comparison) -> str:
+    """The first version's text, rebuilt from the comparison alone: with `rebuild`, the check runs both ways."""
+    out = []
+    for r in sorted((r for r in cmp.rows if r.old is not None), key=lambda r: r.old.index):   # the first order
+        for x in r.lines:
+            if x["op"] in ("same", "drop"):
+                out.append(x["old"])
+            elif x["op"] == "change":
+                out.append("".join(t for op, t in x["words"] if op in "=-"))
+    return "\n".join(out)
+
+
 def _apply(old: str, words: list[list]) -> str:
     """Line `old` with the word pieces applied; the removed pieces must be found in order, or this fails."""
     out, pos = [], 0
