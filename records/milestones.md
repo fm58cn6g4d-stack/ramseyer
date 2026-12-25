@@ -1733,3 +1733,139 @@ Not done here:
   launchd would be the native route.
 - **The app's Update button** was checked on the reminder, not by running a full update in the app. The
   `sync --release current` path it calls is the same one the installer's full run used.
+
+## M13: Bill and amendment comparison (2026-12-24, branch claude/m13)
+
+Plan and gate: `docs/07-comparative-print.md`, "Bill and amendment comparison" (gate set Dec 24, 2026; Espen may
+change it). Verify-first findings: `records/verify-first.md`, "M13".
+
+**What was built.**
+
+- **Bill to bill** (`ramseyer/billcompare/compare.py`, `ramseyer compare A B`). Sections are aligned in four passes:
+  1. the same text under any number (catches moved or renumbered sections);
+  2. the same heading;
+  3. the same number with similar text;
+  4. the most similar pair.
+
+  Each changed line gets a word redline (`compare.html`). Table-of-contents entries never start a section. The
+  comparison must rebuild the second version exactly, or it is not written.
+- **Amendment to bill** (`ramseyer/billcompare/amend.py`, `ramseyer amend BILL AMENDMENT --print PDF`). Works on
+  the bill XML tree, in three forms:
+  - whole-bill replacement;
+  - structural changes ("Strike section 2(c).", "In section 3, strike subsection (f) and insert", "Strike sections
+    324, 372, and 1118.", "At the end, add");
+  - page and line changes, placed by aligning the printed PDF's numbered lines word by word with the XML (broken
+    words rejoined, whole words only).
+
+  Each instruction is APPLIED, NOT_FOUND, AMBIGUOUS, NOT_READ or TITLE, with a reason. Nothing is guessed: an
+  instruction not applied leaves the bill as it was.
+- **Effect comparison** (`ramseyer/billcompare/effect.py`, `ramseyer compare --effect`). Both versions are analyzed
+  against the pinned Code, and their instructions are paired as same, run differently, changed (same Code section)
+  or only in one version.
+- **The app** has a Compare view (two files, optionally "apply as an amendment" and "effect"), served from its own
+  report folder like the analysis.
+
+**Answer key** (`scripts/build_m13_set.py`, manifest `tests/oracle/m13_set.json`). It holds House bills the Senate
+amended where the House agreed to the Senate amendment as it stood, per congress.gov's action record: no `eah`, no
+conference. Applying `eas` to `eh` should then give `enr`. The split is development = 117th and 118th Congresses
+(27 bills) and held out = 115th, 116th and 119th (91 bills, plus H.R. 9237 of the 119th, whose House-passed XML is
+not on GovInfo).
+
+Texts are compared with spacing removed, since the XML's spacing is typesetting. A difference is counted as an
+enrollment change, which no amendment can produce, only when it is one of these:
+
+- typographic: punctuation, hyphens or case;
+- our text is the Senate's inserted text word for word, and the enrolled text is not;
+
+A concurrent resolution correcting the enrollment is noted in the report but excuses nothing.
+
+**Gate, development set** (`scripts/m13_gate.py` -> `var/m13_gate.md`): **PASS**.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill, nothing lost | 27 of 27 pairs |
+| Enrolled text reproduced (>= 90%) | 24 match + 2 enrollment changes = 26 of 27 (96%) |
+| No false clean | 0 |
+| Every instruction not applied has a reason | 0 without (28 APPLIED, 3 NOT_READ) |
+| Effect comparison complete | 27 of 27 pairs, 9,128 instructions, every one in exactly one row |
+| `compare`, `amend` and the app's Compare view | all write their reports |
+
+The two enrollment changes are the Senate's text, enrolled otherwise:
+
+- H.R. 1319 (117th, American Rescue Plan): "applied be substituting" was enrolled as "by substituting", and a
+  doubled "of 1965 of 1965" as one.
+- H.R. 3237 (117th): the Senate's "The following sums are hereby appropriated" was enrolled as "That the following
+  sums are appropriated".
+
+The one miss is H.R. 2497 (117th). Three page-and-line instructions strike the opening words of a paragraph and insert
+whole paragraphs in their place, or strike "(3) to end of line 20". They are reported as NOT_READ with that reason.
+
+One finding during development: the first classifier counted H.R. 3237 as a false clean, because it required the
+enrolled words to be in neither version. In fact they were the House's own earlier words, which the Senate had
+replaced. The rule is now as above.
+
+**Gate, held out** (`scripts/m13_gate.py --heldout` -> `var/m13b_gate.md`): **FAIL**. These held-out results are
+measured only; the held-out cases were not used for tuning.
+
+- *First measurement* (as run, before anything below):
+
+  | Check | Measured |
+  | --- | --- |
+  | Bill to bill | 91 of 92: H.R. 9237's "XML" was GovInfo's HTML error page |
+  | Enrolled text reproduced | 72 match + 9 = 81 of 92 (88%) |
+  | False clean | 1: H.R. 3401 (116th) |
+
+  The false clean is a markup artefact. The enrolled file wraps the opening "That" of an appropriations Act in an
+  empty, unnumbered section, rendered "SEC..". The words are identical.
+- *What changed after seeing it* (no change to the engine):
+  - the set builder now checks that each download parses, and lists a file that does not as not downloaded;
+  - the gate leaves out "SEC.." lines, which carry no text;
+  - the enrollment rule became stricter, after checking the congress.gov record. The first rule had accepted
+    differences that no record explains, such as H.R. 589 and H.R. 5334, below.
+- *Second measurement* (not a clean held-out number, since the cases had been seen):
+
+  | Check | Measured |
+  | --- | --- |
+  | Bill to bill | 91 of 91 |
+  | Enrolled text reproduced | 72 match + 8 = 80 of 91 (88%) |
+  | False clean | 2: H.R. 589 (115th) and H.R. 5334 (119th) |
+  | Instruction statuses | 93 APPLIED, 2 AMBIGUOUS, 2 NOT_FOUND, 10 NOT_READ |
+
+- *Third measurement, after review of #40* (not a clean held-out number either). The reviewer found three ways an
+  instruction could be reported APPLIED while doing the wrong thing, or a difference excused without evidence. All
+  three are fixed:
+  - a page-and-line window could stretch across sections on scattered word matches;
+  - "In section 3, strike subsection (f)" could delete a quoted Code subsection;
+  - a correction resolution in the record excused every difference in that bill, unchecked against the
+    resolution's content. It now excuses nothing.
+
+  The "Senate's text" rule also no longer covers pure insertions or deletions, and the bill-to-bill check now
+  rebuilds both versions, not only the second.
+
+  | Check | Measured |
+  | --- | --- |
+  | Bill to bill | 91 of 91 |
+  | Enrolled text reproduced | 72 match + 7 = 79 of 91 (87%) |
+  | False clean | 3: H.R. 589 (115th), H.R. 2157 (116th) and H.R. 5334 (119th) |
+
+  H.R. 2157 was counted as an enrollment change in the second measurement only because H. Con. Res. 45 corrected
+  its enrollment. Development is unchanged: 26 of 27, 0 false clean.
+
+  Two of the false cleans, H.R. 589 and H.R. 5334, are the enrolling clerk's conforming changes after a strike. H.R. 589: "Strike title IV.", and
+  the clerk also dropped title IV's entries from the table of contents. H.R. 5334: "Strike section 1 and insert",
+  and the clerk renumbered the rest. Applying the instruction as written leaves those entries and numbers. The
+  shortfall below 90% is mostly page-and-line forms in the 115th Congress, which the development set (one
+  page-and-line bill) did not exercise:
+  - an insertion "after line 16" where no unit ends at that line;
+  - "page 2, line 1" not found in two short prints;
+  - "strike ... through the end of the matter following line 6";
+  - an omnibus with five page-and-line instructions.
+
+**Next round** (proposed; held-out findings are not fixed in this PR, to keep the tuning and measured sets apart):
+
+- After a strike, warn when the table of contents still lists a struck provision, or when sections are no longer
+  numbered in order (H.R. 589, H.R. 5334).
+- Read the page-and-line forms above.
+- Move the 115th Congress into development, and seal the 113th and 114th as the new held-out set.
+
+Timing: the development gate takes about 25 minutes with the effect comparison (`--no-effect`: about 8).

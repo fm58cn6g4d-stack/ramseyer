@@ -136,6 +136,64 @@ def analyze(draft: str = typer.Argument(..., help="Path to a Word (.docx), .txt 
                    f"{m['calls']} call(s), {m['tokens']} tokens, ${m['dollars']}"))
 
 
+@app.command("compare")
+def compare_cmd(old: str = typer.Argument(..., help="The earlier version (.xml, .docx, .txt or .md)."),
+                new: str = typer.Argument(..., help="The later version."),
+                out: str = typer.Option("compare-report", help="Report folder to write."),
+                effect: bool = typer.Option(False, "--effect", help="Also compare each version's effect on current law "
+                                                                    "(needs the local Code index; slower).")) -> None:
+    """Compare two versions of a bill (M13): sections aligned, including renumbered and moved ones, with a word
+    redline in each changed section, and added and dropped sections listed. Writes compare.html, compare.json and
+    run.log."""
+    from pathlib import Path
+
+    from ramseyer.billcompare.report import compare_files, write
+    a, b = Path(old), Path(new)
+    try:
+        cmp, meta = compare_files(a.name, a.read_bytes(), b.name, b.read_bytes())
+    except ValueError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1)
+    files = write(cmp, meta, Path(out))
+    if effect:
+        import json as _json
+
+        from ramseyer.billcompare.effect import effect as run_effect, effect_html
+        e = run_effect(a.name, a.read_bytes(), b.name, b.read_bytes())
+        (Path(out) / "effect.json").write_text(_json.dumps(e, indent=1, ensure_ascii=False))
+        page = Path(out) / "compare.html"
+        page.write_text(page.read_text().replace('<div class="counts">', effect_html(e) + '<div class="counts">', 1))
+        files.append(Path(out) / "effect.json")
+        typer.echo("effect: " + ", ".join(f"{v} {k}" for k, v in sorted(e["counts"].items())))
+    for f in files:
+        typer.echo(f"  {f}")
+    typer.echo("sections: " + ", ".join(f"{v} {k}" for k, v in sorted(cmp.counts().items())))
+
+
+@app.command("amend")
+def amend_cmd(bill: str = typer.Argument(..., help="The bill as passed (published bill XML)."),
+              amendment: str = typer.Argument(..., help="The amendment to it (published bill XML)."),
+              printed: str = typer.Option(None, "--print", help="The bill's printed PDF, for page-and-line amendments."),
+              out: str = typer.Option("amend-report", help="Report folder to write.")) -> None:
+    """Apply an amendment to the bill it amends (M13): each instruction is applied, or reported as not found,
+    ambiguous or not read with its reason. Writes amend.html (instructions and a redline of the bill as amended),
+    amended.txt, amend.json and run.log."""
+    from pathlib import Path
+
+    from ramseyer.billcompare.report import amend_files, write_amend
+    try:
+        res, cmp, after, meta = amend_files(bill, Path(bill).read_bytes(), amendment, Path(amendment).read_bytes(),
+                                            Path(printed).read_bytes() if printed else None)
+    except ValueError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1)
+    for f in write_amend(res, cmp, after, meta, Path(out)):
+        typer.echo(f"  {f}")
+    typer.echo("instructions: " + ", ".join(f"{v} {k}" for k, v in sorted(res.counts().items())))
+    if meta["needs_print"] and not printed:
+        typer.echo("some instructions name pages and lines: pass the bill's PDF with --print", err=True)
+
+
 residue = typer.Typer(no_args_is_help=True, help="The model fallback's residue log (M11).")
 app.add_typer(residue, name="residue")
 

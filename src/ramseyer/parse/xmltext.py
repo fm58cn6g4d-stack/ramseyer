@@ -168,8 +168,14 @@ def _mark_tables(body) -> None:
 
 
 def render(xml_path) -> str:
-    root = etree.parse(str(xml_path)).getroot()
-    body = _body(root, xml_path)
+    return render_root(etree.parse(str(xml_path)).getroot(), xml_path)
+
+
+def render_root(root, name="bill") -> str:
+    """`render` for a parsed bill (M13 renders a bill after applying an amendment to its tree)."""
+    import copy
+    root = copy.deepcopy(root)
+    body = _body(root, name)
     _mark_tables(body)
     lines: list[str] = []
     for c in body:
