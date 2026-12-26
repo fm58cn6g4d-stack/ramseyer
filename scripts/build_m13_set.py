@@ -80,7 +80,14 @@ def actions(bill: str, k: str) -> list[str]:
     m = re.match(r"(\d+)([a-z]+)(\d+)", bill)
     u = f"https://api.congress.gov/v3/bill/{m.group(1)}/{m.group(2)}/{m.group(3)}/actions?limit=250&api_key={k}"
     req = urllib.request.Request(u, headers={"User-Agent": "ramseyer"})
-    acts = json.load(urllib.request.urlopen(req, timeout=120))["actions"]
+    for attempt in range(5):                           # congress.gov answers 520 now and then
+        try:
+            acts = json.load(urllib.request.urlopen(req, timeout=120))["actions"]
+            break
+        except Exception:
+            if attempt == 4:
+                raise
+            time.sleep(10 * (attempt + 1))
     time.sleep(0.5)
     return [a["text"] for a in acts]
 

@@ -109,6 +109,11 @@ def grade(bill: str) -> dict:
                 # with other numbers: the clerk conformed it, and the tool told the reader to.
                 why = "flagged by a conforming-change warning"
                 flagged = True
+            elif e_side and not o_side and all(letters([x]) in warned for x in e_side):
+                # The other way round: the enrolled text adds lines a warning names and ours lacks (a contents
+                # entry for an inserted section: H.R. 1281, 113th, found on the sealed set after it was measured).
+                why = "flagged by a conforming-change warning"
+                flagged = True
             else:
                 # Not explained. A correction resolution in the record is noted, but it does not excuse the hunk:
                 # its content is not checked against the resolution's text (review of #40).

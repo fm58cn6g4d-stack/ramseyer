@@ -1869,3 +1869,87 @@ measured only; the held-out cases were not used for tuning.
 - Move the 115th Congress into development, and seal the 113th and 114th as the new held-out set.
 
 Timing: the development gate takes about 25 minutes with the effect comparison (`--no-effect`: about 8).
+
+## M13, second round (2026-12-25 to 26, branch claude/m13-round2)
+
+Plan and gate: `docs/07-comparative-print.md`, "Second round" (Espen approved the plan on Dec 25, 2026).
+
+**What was added.**
+
+- **Conforming-change warnings** (`amend.conforming`). After the amendment is applied, the tool warns about:
+  - a table of contents that lists a provision no longer there, or does not list one that is;
+  - sections no longer numbered in order;
+  - a reference to "section N of this Act" that is no longer there.
+
+  Only warnings the amendment caused are reported, and none about the amendment's own inserted drafting. Nothing is
+  changed. The warnings appear in `amend.html` and `amend.json`.
+- **Page-and-line forms:**
+  - whole printed lines struck, on one page or across pages, when they are exactly whole provisions (and the block
+    inserted in their place);
+  - "strike line X and all that follows through the end of the matter following line Y";
+  - an insertion after a line where the provision numbered just before the inserted one ends;
+  - an anchor word printed without phrase markup;
+  - a quoted heading printed in capitals;
+  - a line number printed a little above its text (short prints);
+  - struck lines inside quoted matter, where the block quotes again.
+
+  The rule throughout: placed only on exact evidence, otherwise AMBIGUOUS or NOT_FOUND with the reason.
+- **Rendering:** words directly in a bill's body, outside any provision (an appropriations Act's opening, "The
+  following sums in this Act are appropriated ..."), were dropped when rendering. They are now kept. None of the 102
+  cached bills the earlier milestones' gates read has such words, so their measurements are unaffected.
+
+**Gate, development** (115th to 119th Congresses, 118 bills; `scripts/m13_gate.py` -> `var/m13_gate.md`): **PASS**.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill, nothing lost (rebuilt both ways) | 118 of 118 |
+| Enrolled text reproduced (>= 90%) | 102 match + 10 enrollment changes = 112 of 118 (95%); first round on the same bills: 105 of 118 (89%) |
+| No false clean | 0. Flagged 2: H.R. 589 (115th) and H.R. 5334 (119th), the two conforming-change false cleans of the first round |
+| Every instruction not applied has a reason | 0 without |
+| Effect comparison complete | 118 of 118 pairs, 19,944 instructions |
+| `compare`, `amend` and the app's Compare view | all write their reports |
+
+H.R. 2157 (116th), a first-round false clean, was the dropped opening words. It is now an enrollment change: our
+"May 31, 2019" against the enrolled "June 14, 2019", which H. Con. Res. 45 directs.
+
+Still not read on development:
+
+- H.R. 2497 (117th): strike words and insert whole paragraphs;
+- H.R. 366 (115th): "strike line 16 through page 14", with no line given on page 14;
+- H.R. 7148 (119th): an omnibus with five instructions, including "strike the matter relating to division H".
+
+**Sealed set** (113th and 114th Congresses, 65 bills; built after the fixes were committed, at 60a5174; measured
+once; `m13_gate.py --sealed` -> `var/m13s_gate.md`): **FAIL**.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill | 65 of 65 |
+| Enrolled text reproduced | 47 match + 7 enrollment changes = 54 of 65 (83%) |
+| False clean | 3: H.J. Res. 76, H.R. 1281 and H.R. 5021 (113th) |
+| Instruction statuses | 72 APPLIED, 9 NOT_READ, 3 AMBIGUOUS, 1 NOT_FOUND, 1 TITLE |
+| Effect comparison | 65 of 65 pairs, 3,894 instructions |
+
+Causes, read after the measurement:
+
+- **H.R. 1281:** the warning fired ("the table of contents does not list SEC. 12"), and the clerk added that
+  entry. The gate flagged only lines we have and the enrolled text lacks, not the reverse. That is fixed after the
+  measurement, and H.R. 1281 would now be flagged. The measured figures above stand.
+- **H.J. Res. 76:** the joint resolution's opening words sit in a list item inside the Senate amendment. They are
+  not placed where the enrolled text has them: a rendering gap of the same kind as H.R. 2157.
+- **H.R. 5021:** a correction resolution is in the record, and correction resolutions excuse nothing.
+- **Not reproduced because instructions were not read:**
+  - Two bills, H.R. 4007 and H.R. 4194 (113th), are Senate amendments "in lieu of the matter proposed to be
+    inserted": they amend a House amendment, not the House-passed bill. So `eh` + `eas` is not the right pair. The
+    set builder should leave such bills out, and they are left in the measured number.
+  - Forms not read yet:
+    - "Strike section 4 of the bill and insert";
+    - "On page 10 from line 8 through page 11 line 1, strike all and insert";
+    - "On page 3, strike line 6 and all that follows through page 4 line 21" (no comma);
+    - "strike everything up to the first period";
+    - "strike the quotation marks and the second period".
+  - Correctly not read: "At the appropriate place, insert", which does not say where.
+
+**Next** (proposed): exclude amendments to a House amendment from the answer key; read the forms above; place
+opening words held in a list item; and tie a correction resolution's text to the hunk it explains, as the first
+round's review suggested. Every Congress from the 113th to the 119th has now been seen. A third round needs another
+sealed set: the 110th to 112th Congresses, if GovInfo has their XML (to be checked first).
