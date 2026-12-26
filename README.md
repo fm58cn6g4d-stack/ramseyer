@@ -36,7 +36,9 @@ Comparing versions (M13): `ramseyer compare FIRST SECOND --out cmp` aligns two v
 (renumbered and moved sections included) with a word redline (`compare.html`), and `--effect` adds what each version
 does to current law. `ramseyer amend BILL.xml AMENDMENT.xml --print BILL.pdf --out amended` applies an amendment
 to the bill it amends and lists each instruction as applied, not found, ambiguous or not read, with the reason
-(`amend.html`, `amended.txt`). The app has the same Compare view below the analysis.
+(`amend.html`, `amended.txt`). It also warns about conforming changes the amendment leaves to be made, such as a
+table of contents that still lists a struck title or sections no longer numbered in order, without making them.
+The app has the same Compare view below the analysis.
 
 Keeping current: `ramseyer sync --release current --update-pin` indexes OLRC's newest release point and uses it
 from then on (stored in `var/local.toml`). The app shows a reminder with an Update button. Run

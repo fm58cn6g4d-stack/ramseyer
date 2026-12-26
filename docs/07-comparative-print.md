@@ -80,3 +80,34 @@ House amendment to the Senate amendment (`eah`) too, and are used only when ever
 4. **Effect comparison:** every instruction of both versions appears in it (never drop).
 5. **One command and the app:** `ramseyer compare A B` and `ramseyer amend BILL AMENDMENT` each write a report
    folder, and the app has a Compare view.
+
+### Second round (set Dec 25, 2026; Espen approved the plan; Espen may change it)
+
+The first round's held-out Congresses (115th, 116th, 119th) were looked at, so they join development. A fresh set is
+sealed: the 113th and 114th Congresses. It is downloaded only after the fixes are finished, measured once, and its
+cases are not read before measuring. Its result is reported as it comes.
+
+What is added:
+
+- **Conforming-change warnings.** After a strike, an insertion or a redesignation, the tool warns about:
+  - a table of contents that still lists a struck provision, or does not list an inserted one;
+  - section numbers no longer in order;
+  - a reference in the bill to a provision that is no longer there.
+
+  It does not make those changes, because the amendment's text does not say to.
+- **More page-and-line forms**, the ones the first round could not read:
+  - an insertion after a line that ends inside a paragraph;
+  - "strike line X and all that follows through the end of the matter following line Y";
+  - page and line numbers in short prints;
+  - striking a paragraph's opening words and inserting whole paragraphs.
+
+**Gate, second round:**
+
+1. Bill to bill, as before: nothing lost on any pair, rebuilt both ways.
+2. Development (115th to 119th Congresses): at least 90% reproduced and no false clean.
+   - A difference that a warning names counts as **flagged**: not reproduced, and not a false clean, because the
+     tool told the reader.
+   - A difference that no warning names, in a bill where every instruction was applied, is a false clean.
+   - A correction resolution still excuses nothing.
+3. Sealed set (113th and 114th Congresses): the same bar, measured once.
+4. and 5. As before: the effect comparison drops no instruction, and the commands and the app write their reports.

@@ -126,11 +126,17 @@ def body_of(root):
     return b
 
 
+INSERTED = "ramseyer-inserted"                   # marks inserted matter while warnings are worked out; removed after
+
+
 def _block_units(block) -> list:
     """The provisions an amendment block inserts: its legis-body's children, or its own."""
     inner = block.find("legis-body")
     src = inner if inner is not None else block
-    return [copy.deepcopy(c) for c in src if isinstance(c.tag, str)]
+    out = [copy.deepcopy(c) for c in src if isinstance(c.tag, str)]
+    for u in out:
+        u.set(INSERTED, "1")
+    return out
 
 
 def _enum(el) -> str:
@@ -257,9 +263,14 @@ def read_printed(pdf_path: Path) -> Printed:
     out = Printed()
     with pdfplumber.open(str(pdf_path)) as pdf:
         for idx, pg in enumerate(pdf.pages):
+            # Words of one printed line, within a few points of each other: a line number can sit a little above
+            # its text (H.R. 1207, 115th: "1" at 70 points, "SECTION 1." at 73).
             rows: dict[int, list] = {}
-            for w in pg.extract_words():
-                rows.setdefault(round(w["top"]), []).append(w)
+            last = None
+            for w in sorted(pg.extract_words(), key=lambda w: w["top"]):
+                if last is None or w["top"] - last > 4:
+                    last = w["top"]
+                rows.setdefault(round(last), []).append(w)
             page_no = idx + 1
             tops = sorted(rows)
             if tops:
@@ -354,6 +365,10 @@ def _pat(phrase: str) -> str:
         pat = r"(?<!\w)" + pat
     if re.search(r"\w$", phrase):
         pat += r"(?!\w)"
+    if phrase.isupper() and len(phrase) > 1:
+        # A heading is printed in capitals, and the amendment quotes it so ("strike SPECIALIST", H.R. 1207, 115th);
+        # the bill's XML has it in ordinary case.
+        pat = "(?i:" + pat + ")"
     return pat
 
 
@@ -387,15 +402,40 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
     m = re.match(r"On page (\d+), (?:lines? (\d+)(?: (?:and|through) (\d+))?|after line (\d+)), (.*)$", f)
     b = re.match(r"Beginning on page (\d+), strike line (\d+),? and all that follows through (the end|page (\d+), "
                  r"line (\d+)),? and insert the following:?$", f)
-    if not m and not b:
+    ln = re.match(r"On page (\d+), strike lines? (\d+)(?: (?:and|through) (\d+))?(?: through page (\d+), line (\d+))?"
+                  r"(?:,? and insert(?: the following)?:?)?\.?$", f)
+    em = re.match(r"On page (\d+), strike line (\d+) and all that follows through the end of the matter following "
+                  r"line (\d+),? and insert the following:?$", f)
+    if not m and not b and not ln and not em:
         return False
     if printed is None:
         st.status, st.reason = NOT_READ, "needs the printed bill (its PDF) for page and line numbers"
         return True
+    if em:
+        # "the end of the matter following line 6": through the end of the provision that line 6 leads into, the
+        # quoted matter after it included (H.R. 1238, 115th).
+        if st.block is None:
+            st.status, st.reason = NOT_READ, "no matter to insert"
+            return True
+        pg = int(em.group(1))
+        return _strike_lines(body, st, printed, pg, (int(em.group(2)), int(em.group(2))), (pg, int(em.group(3))),
+                             contain=True)
+    if ln:
+        if " and insert" in f and st.block is None:
+            st.status, st.reason = NOT_READ, "no matter to insert"
+            return True
+        to = (int(ln.group(4)), int(ln.group(5))) if ln.group(4) else None
+        return _strike_lines(body, st, printed, int(ln.group(1)), (int(ln.group(2)), int(ln.group(3) or ln.group(2))),
+                             to)
     ph = {int(k): v for k, v in ((i, t) for i, (_, t) in enumerate(st.phrases))}
     if b:
-        return _range_strike(body, st, printed, int(b.group(1)), int(b.group(2)),
-                             None if b.group(3) == "the end" else (int(b.group(4)), int(b.group(5))))
+        if b.group(3) == "the end":
+            return _range_strike(body, st, printed, int(b.group(1)), int(b.group(2)), None)
+        if st.block is None:
+            st.status, st.reason = NOT_READ, "no matter to insert"
+            return True
+        return _strike_lines(body, st, printed, int(b.group(1)), (int(b.group(2)), int(b.group(2))),
+                             (int(b.group(4)), int(b.group(5))))
     page = int(m.group(1))
     if m.group(4):                                  # after line N, insert the following: (block)
         return _insert_after_line(body, st, printed, page, int(m.group(4)))
@@ -406,6 +446,12 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
         st.status, st.reason = NOT_FOUND, why
         return True
     s, e = win[0], win[1]
+    bare = re.fullmatch(r"(insert(?:ing)?:? «\d+» (?:after|before)) ([^«»\s]+?)\.?", rest)
+    if bare:
+        # The anchor word printed without phrase markup ("insert shall after heads.", H.R. 366, 115th).
+        k = max(ph, default=-1) + 1
+        ph[k] = bare.group(2)
+        rest = f"{bare.group(1)} «{k}»"
     ops = [
         (r"strik(?:e|ing) «(\d+)»(?: each place it appears)? and insert(?:ing)?:? «(\d+)»", "replace"),
         (r"strik(?:e|ing) «(\d+)»", "strike"),
@@ -473,6 +519,89 @@ def _span(el, pieces, toks) -> tuple[int, int]:
     return (min(mine), max(mine)) if mine else (-1, -1)
 
 
+def _quoted_after(el, pieces, toks, last: int, end: int) -> bool:
+    """Every word of `el` after word `last` is quoted matter: "the matter following line Y" is the quotation the
+    line leads into, never more of the provision's own text (review of #41)."""
+    for k in range(last + 1, end + 1):
+        o = _owner(pieces, toks[k][0])
+        if o is None or not any(a.tag in ("quoted-block", "after-quoted-block") for a in [o, *o.iterancestors()]):
+            return False
+    return True
+
+
+def _run(pieces, toks, first: int, last: int, contain: bool = False, tag: str | None = None):
+    """The run of whole sibling provisions that covers exactly the bill's words first..last: (parent, i, j), or None.
+    With `contain`, the run ends with the provision that holds word `last`, and quoted matter right after it goes
+    too ("the end of the matter following line 6"). With `tag`, the run must start with that kind of provision (the
+    kind the block inserts), so (b) is replaced by (b), not its header and text by a new (b) inside it; otherwise
+    the lowest run is taken."""
+    found = []
+    el = _owner(pieces, toks[first][0])
+    while el is not None and el.getparent() is not None:
+        if _span(el, pieces, toks)[0] == first:
+            sibs = list(el.getparent())
+            i = sibs.index(el)
+            for j in range(i, len(sibs)):
+                if not isinstance(sibs[j].tag, str):
+                    continue
+                a, end = _span(sibs[j], pieces, toks)
+                if end == last or (contain and end > last and a <= last and _quoted_after(sibs[j], pieces, toks,
+                                                                                            last, end)):
+                    while contain and j + 1 < len(sibs) and sibs[j + 1].tag == "quoted-block":
+                        j += 1
+                    found.append((el.getparent(), i, j))
+                    break
+                if end > last:
+                    break
+        el = el.getparent()
+    if tag is not None and any(list(f[0])[f[1]].tag == tag for f in found):
+        found = [f for f in found if list(f[0])[f[1]].tag == tag]
+    return found[0] if found else None
+
+
+def _strike_lines(body, st: Step, printed, page: int, lines: tuple[int, int], to=None, contain=False) -> bool:
+    """Strike whole printed lines (lines on `page`, or from lines[0] through `to` = (page, line)), and insert the
+    block if there is one. Carried out only when the struck lines are exactly whole provisions."""
+    win, why, flat, pieces, toks = _window(body, printed, page, (lines[0], lines[0] if to else lines[1]))
+    if win is None:
+        st.status, st.reason = NOT_FOUND, why
+        return True
+    first, last = win[2], win[3]
+    if to is not None:
+        w2, why2, *_ = _window(body, printed, to[0], (to[1], to[1]))
+        if w2 is None:
+            st.status, st.reason = NOT_FOUND, why2
+            return True
+        last = w2[3]
+    units0 = _block_units(st.block) if st.block is not None else []
+    run = _run(pieces, toks, first, last, contain, units0[0].tag if units0 else None)
+    if run is None:
+        st.status, st.reason = AMBIGUOUS, "the struck lines are not whole provisions"
+        return True
+    parent, i, j = run
+    units = _block_units(st.block) if st.block is not None else []
+    inside_quote = parent.tag == "quoted-block" or any(a.tag == "quoted-block" for a in parent.iterancestors())
+    if inside_quote and len(units) == 1 and units[0].tag == "quoted-block":
+        # The struck lines are inside quoted matter and the block quotes its replacement again: the replacement is
+        # what the quotation holds, not a second quotation (H.R. 770, 115th).
+        units = [c for c in units[0] if isinstance(c.tag, str)]
+        for u in units:
+            u.set(INSERTED, "1")
+    for d in list(parent)[i:j + 1]:
+        parent.remove(d)
+    for k, u in enumerate(units):
+        parent.insert(i + k, u)
+    st.status = APPLIED
+    return True
+
+
+def _follows(a: str, b: str) -> bool:
+    """b is the number after a: 2 then 3, (b) then (c), (B) then (C)."""
+    if a.isdigit() and b.isdigit():
+        return int(b) == int(a) + 1
+    return len(a) == len(b) == 1 and a.isalpha() and b.isalpha() and ord(b) == ord(a) + 1
+
+
 def _insert_after_line(body, st: Step, printed, page: int, line: int) -> bool:
     if st.block is None:
         st.status, st.reason = NOT_READ, "no matter to insert"
@@ -486,6 +615,15 @@ def _insert_after_line(body, st: Step, printed, page: int, line: int) -> bool:
     el = _owner(pieces, toks[last][0])
     while el is not None and not (el.tag == units[0].tag and _span(el, pieces, toks)[1] == last):
         el = el.getparent()
+    if el is None:
+        # No provision of the inserted kind ends there; one that does end there and is numbered just before the
+        # inserted one is where it goes ((b) ends at line 16 and the block inserts (c): H.R. 2229, 115th). The
+        # numbering is the evidence; without it nothing is placed. Numbers in digits name sections and paragraphs
+        # alike, so for them the kind must match too (review of #41).
+        el = _owner(pieces, toks[last][0])
+        while el is not None and not (_span(el, pieces, toks)[1] == last and _follows(_enum(el), _enum(units[0]))
+                                      and (el.tag == units[0].tag or not _enum(el).isdigit())):
+            el = el.getparent()
     if el is None:
         st.status, st.reason = AMBIGUOUS, f"no {units[0].tag} ends at page {page}, line {line}"
         return True
@@ -550,6 +688,7 @@ def _range_strike(body, st: Step, printed, page: int, line: int, through) -> boo
 class Result:
     root: object
     steps: list[Step]
+    warnings: list[dict] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
         c: dict[str, int] = {}
@@ -590,7 +729,92 @@ def apply(bill_root, amendment_root, printed: Printed | None = None) -> Result:
         if _structural(body, st):
             continue
         st.status, st.reason = NOT_READ, "a form not carried out"
-    return Result(root, out)
+    before = {w["key"] for w in conforming(bill_root)}
+    warns = [w for w in conforming(root) if w["key"] not in before]
+    for e in root.iter():
+        if isinstance(e.tag, str) and INSERTED in e.attrib:
+            del e.attrib[INSERTED]
+    return Result(root, out, warns)
+
+
+# ---- conforming changes ------------------------------------------------------------------------------------------
+# An amendment that strikes, inserts or redesignates leaves other text to conform: the table of contents, section
+# numbers, references within the bill. The enrolling clerk makes those changes (H.R. 589, 115th: "Strike title IV."
+# and title IV's contents entries went too; H.R. 5334, 119th: the section left after the strike was renumbered). The
+# amendment's text does not say how, so they are never made here; each is reported as a warning naming the lines.
+# Only warnings the amendment caused are reported: one already true of the bill before is not the amendment's.
+
+def _own(el) -> bool:
+    return not any(a.tag in ("quoted-block", "amendment-block") for a in el.iterancestors())
+
+
+def _inserted(el) -> bool:
+    """Matter an amendment inserted. Its own table of contents and numbering are the amendment's drafting, not
+    something left to conform."""
+    return el.get(INSERTED) is not None or any(a.get(INSERTED) is not None for a in el.iterancestors())
+
+
+def _header_line(el) -> str:
+    enum = (el.findtext("enum") or "").strip()
+    head = PRIVATE.sub("", "".join(el.find("header").itertext())).strip() if el.find("header") is not None else ""
+    return " ".join(x for x in (("SEC." if el.tag == "section" else el.tag.upper()), enum, head) if x)
+
+
+def _int(enum: str) -> int | None:
+    e = enum.strip().rstrip(".")
+    return int(e) if e.isdigit() else None
+
+
+def conforming(root) -> list[dict]:
+    """Conforming changes a reader would expect to have been made: [{key, kind, message, lines}]. `lines` is the
+    text of the lines the warning is about, as rendered."""
+    body = body_of(root)
+    if body is None:
+        return []
+    out = []
+    ids = {e.get("id") for e in root.iter() if isinstance(e.tag, str) and e.get("id") and _own(e)}
+    listed = set()
+    for toc in (t for t in body.iter("toc") if _own(t) and not _inserted(t)):
+        for ent in toc.iter("toc-entry"):
+            ref = ent.get("idref")
+            listed.add(ref)
+            text = PRIVATE.sub("", "".join(ent.itertext())).strip()
+            if ref and ref not in ids:
+                out.append({"key": ("toc-stale", ref), "kind": "table of contents",
+                            "message": f"the table of contents still lists “{text}”, which is no longer in the bill",
+                            "lines": [text]})
+    if listed:
+        for el in body.iter("section", "title", "subtitle", "division"):
+            if _own(el) and el.get("id") and el.get("id") not in listed and el.getparent() is not None \
+                    and el.find("header") is not None and not any(a.tag == "toc" for a in el.iterancestors()):
+                line = _header_line(el)
+                out.append({"key": ("toc-missing", el.get("id")), "kind": "table of contents",
+                            "message": f"the table of contents does not list “{line}”", "lines": [line]})
+    # Section numbers within each container (the bill, a division, a title...) run on from where they start.
+    for cont in [body] + [e for e in body.iter("division", "title", "subtitle", "part") if _own(e)]:
+        secs = [c for c in cont if c.tag == "section"]
+        nums = [_int(_enum(c)) for c in secs]
+        if not secs or any(n is None for n in nums) or all(_inserted(c) for c in secs):
+            continue
+        start = 1 if cont is body or cont.tag == "division" else None
+        expect = start if start is not None else nums[0]
+        for c, n in zip(secs, nums):
+            if n != expect:
+                line = _header_line(c)
+                where = "the bill" if cont is body else f"{cont.tag} {_enum(cont)}"
+                out.append({"key": ("number", cont.get("id") or cont.tag, c.get("id") or line), "kind": "numbering",
+                            "message": f"“{line}” in {where}: sections are no longer numbered in order "
+                                       f"(section {expect} expected here)", "lines": [line]})
+            expect = n + 1
+    # References to this Act's sections that are no longer there.
+    have = {_enum(c) for c in body.iter("section") if _own(c)}
+    for t in (x for x in body.iter("text") if _own(x) and not _inserted(x)):
+        txt = "".join(t.itertext())
+        for m in re.finditer(r"\bsection (\d+[A-Z]?)(?:\([0-9a-zA-Z]+\))* of this (?:Act|division)", txt, re.I):
+            if m.group(1) not in have:
+                out.append({"key": ("ref", m.group(0), txt[:80]), "kind": "reference",
+                            "message": f"“{m.group(0)}”: there is no section {m.group(1)} now", "lines": []})
+    return out
 
 
 def needs_print(amendment_root) -> bool:

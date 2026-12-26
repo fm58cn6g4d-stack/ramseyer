@@ -179,7 +179,12 @@ def render_root(root, name="bill") -> str:
     _mark_tables(body)
     lines: list[str] = []
     for c in body:
-        if isinstance(c.tag, str):
+        if c.tag == "continuation-text":
+            # Words directly in the body, outside any provision: an appropriations Act's opening ("The following
+            # sums in this Act are appropriated ...", H.R. 2157, 116th, as the Senate amendment has it). Never
+            # dropped.
+            lines.append(inline(c))
+        elif isinstance(c.tag, str):
             _render(c, lines, False)
     return "\n".join(line for line in lines if line.strip()) + "\n"
 
