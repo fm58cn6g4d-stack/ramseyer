@@ -519,6 +519,16 @@ def _span(el, pieces, toks) -> tuple[int, int]:
     return (min(mine), max(mine)) if mine else (-1, -1)
 
 
+def _quoted_after(el, pieces, toks, last: int, end: int) -> bool:
+    """Every word of `el` after word `last` is quoted matter: "the matter following line Y" is the quotation the
+    line leads into, never more of the provision's own text (review of #41)."""
+    for k in range(last + 1, end + 1):
+        o = _owner(pieces, toks[k][0])
+        if o is None or not any(a.tag in ("quoted-block", "after-quoted-block") for a in [o, *o.iterancestors()]):
+            return False
+    return True
+
+
 def _run(pieces, toks, first: int, last: int, contain: bool = False, tag: str | None = None):
     """The run of whole sibling provisions that covers exactly the bill's words first..last: (parent, i, j), or None.
     With `contain`, the run ends with the provision that holds word `last`, and quoted matter right after it goes
@@ -535,7 +545,8 @@ def _run(pieces, toks, first: int, last: int, contain: bool = False, tag: str | 
                 if not isinstance(sibs[j].tag, str):
                     continue
                 a, end = _span(sibs[j], pieces, toks)
-                if end == last or (contain and end > last and a <= last):
+                if end == last or (contain and end > last and a <= last and _quoted_after(sibs[j], pieces, toks,
+                                                                                            last, end)):
                     while contain and j + 1 < len(sibs) and sibs[j + 1].tag == "quoted-block":
                         j += 1
                     found.append((el.getparent(), i, j))
@@ -607,9 +618,11 @@ def _insert_after_line(body, st: Step, printed, page: int, line: int) -> bool:
     if el is None:
         # No provision of the inserted kind ends there; one that does end there and is numbered just before the
         # inserted one is where it goes ((b) ends at line 16 and the block inserts (c): H.R. 2229, 115th). The
-        # numbering is the evidence; without it nothing is placed.
+        # numbering is the evidence; without it nothing is placed. Numbers in digits name sections and paragraphs
+        # alike, so for them the kind must match too (review of #41).
         el = _owner(pieces, toks[last][0])
-        while el is not None and not (_span(el, pieces, toks)[1] == last and _follows(_enum(el), _enum(units[0]))):
+        while el is not None and not (_span(el, pieces, toks)[1] == last and _follows(_enum(el), _enum(units[0]))
+                                      and (el.tag == units[0].tag or not _enum(el).isdigit())):
             el = el.getparent()
     if el is None:
         st.status, st.reason = AMBIGUOUS, f"no {units[0].tag} ends at page {page}, line {line}"

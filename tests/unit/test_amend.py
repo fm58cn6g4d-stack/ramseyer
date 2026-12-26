@@ -233,3 +233,18 @@ def test_words_directly_in_the_body_are_rendered():
                blk("<continuation-text>The following sums are lorem, namely:</continuation-text><title><enum>I</enum>"
                    "<header>Ipsum</header><section><enum>101.</enum><text>Dolor.</text></section></title>"))
     assert t.startswith("The following sums are lorem, namely:")
+
+
+def test_matter_following_a_line_is_only_quoted_matter():
+    """Review of #41: paragraph (2) runs on past line 5 with its own text, not quoted matter. "Through the end of the
+    matter following line 5" must not strike lines 6 and 7."""
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><paragraph><enum>(1)</enum>"
+                            "<text>Ipsum dolor.</text></paragraph><paragraph><enum>(2)</enum><text>Sit amet consectetur "
+                            "adipiscing elit sed do eiusmod tempor incididunt ut labore.</text></paragraph></section>"
+                            "</legis-body></bill>")
+    p = printed_of({(1, 1): "SECTION 1. LOREM.", (1, 3): "(1) Ipsum dolor.", (1, 4): "(2) Sit amet consectetur",
+                    (1, 5): "adipiscing elit sed", (1, 6): "do eiusmod tempor", (1, 7): "incididunt ut labore."})
+    r = apply(bill, eas(ins("On page 1, strike line 4 and all that follows through the end of the matter following "
+                            "line 5 and insert the following:"),
+                        blk("<paragraph><enum>(2)</enum><text>Nova.</text></paragraph>")), p)
+    assert r.steps[0].status == AMBIGUOUS and "labore" in render_root(r.root)
