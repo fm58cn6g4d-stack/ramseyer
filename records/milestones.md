@@ -1953,3 +1953,97 @@ Causes, read after the measurement:
 opening words held in a list item; and tie a correction resolution's text to the hunk it explains, as the first
 round's review suggested. Every Congress from the 113th to the 119th has now been seen. A third round needs another
 sealed set: the 110th to 112th Congresses, if GovInfo has their XML (to be checked first).
+
+## M13, third round (2026-12-28, branch claude/m13-round3)
+
+Plan and gate: `docs/07-comparative-print.md`, "Third round" (Espen asked for the round on Dec 28, 2026). Development
+is the 113th to 119th Congresses; the sealed set is the 110th to 112th.
+
+**What was fixed or added** (each from a second-round sealed failure, read after that measurement):
+
+- **"In lieu of the matter proposed to be inserted"** (H.R. 4007 and H.R. 4194, 113th). The second round called
+  these amendments to a House amendment. That was wrong: the Senate-reported bill (`rs`) shows the committee struck
+  all after the enacting clause, so the Senate amendment replaces the whole text. It is read that way only when the
+  reported bill shows it. The builder downloads `rs` for such bills. Both now reproduce the enrolled text exactly.
+- **The answer key reads the House's last decision.** "Disagree to the Senate amendment" holds "agree to the Senate
+  amendment", and the builder had matched it. That put H.R. 5021 (113th) in the second round's sealed set: the House
+  disagreed, the Senate receded, and the House text was enrolled. It was one of the three false cleans. Such bills
+  are now left out. The latest House action decides: H.R. 240 (114th) disagreed, then receded and concurred, and stays
+  in.
+- **Amendment forms:**
+  - "strike section N of the bill and insert";
+  - "on page N from line X through page P line Q, strike all and insert";
+  - "strike line X and all that follows through page P line Q" (no commas);
+  - "beginning on line N, strike ...", words that may run past that line;
+  - "line X through line Y, strike everything up to the first period";
+  - struck lines that end with a provision's heading and opening words, its sub-provisions staying, when the block
+    ends with that same provision.
+- **Page and line numbers are matched to the bill's own words**, not to words an earlier instruction inserted
+  (H.R. 1233, 113th).
+- **"Strike all after the first word"** keeps the first word when the bill's text opens with it ("That", H.J. Res. 76,
+  113th). A list directly in the body, holding a resolution's opening words, is rendered.
+- **Correction resolutions are carried out.** Their instructions are applied to our result:
+  - section-based word changes and "at the end, add" are carried out;
+  - a title correction is not compared;
+  - page and line numbers of the enrolled print are NOT_READ.
+
+  H.R. 2157 (116th) now matches outright, its H. Con. Res. 45 applied.
+- Not done from the plan: "strike the quotation marks and the second period" (H.R. 208, 114th) is still not read.
+
+**Gate, development** (113th to 119th Congresses, 182 bills; full run at 0f1f057 with the effect comparison):
+**PASS**.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill, nothing lost | 182 of 182 |
+| Enrolled text reproduced (>= 90%) | 156 match + 17 enrollment changes = 173 of 182 (95%) |
+| No false clean | 0; flagged 3 (H.R. 1281, 113th; H.R. 589, 115th; H.R. 5334, 119th) |
+| Every instruction not applied has a reason | 0 without |
+| Effect comparison complete | 182 of 182 pairs, 23,616 instructions |
+| `compare`, `amend` and the app's Compare view | all write their reports |
+
+Not reproduced on development, all with reasons:
+
+- H.R. 208 and H.R. 3116 (114th): "At the appropriate place" does not say where;
+- H.R. 2606 (115th): "At the end of the bill, add";
+- H.R. 366 (115th), H.R. 2497 (117th) and H.R. 7148 (119th), as before.
+
+**Sealed set** (110th to 112th Congresses; built after the fixes were pushed, at 0f1f057; measured once with
+`m13_gate.py --sealed`, its cases not read before): **FAIL**.
+
+- **The set:** 118 bills: 31 from the 110th, 50 from the 111th, 37 from the 112th. Another 25 bills were left out
+  because GovInfo served an error page in place of a version's XML; they are listed in the manifest.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill | 118 of 118 |
+| Enrolled text reproduced | 78 match + 10 enrollment changes = 88 of 118 (75%) |
+| False clean | 4: H.R. 3081 and H.R. 725 (111th), H.R. 3606 and H.R. 674 (112th) |
+| Instruction statuses | 117 APPLIED, 48 NOT_READ, 6 AMBIGUOUS, 3 NOT_FOUND |
+| Effect comparison | 118 of 118 pairs, 11,621 instructions (see the note below) |
+| `compare`, `amend` and the app's Compare view | all write their reports |
+
+**Effect comparison note.** The session's container was replaced between the development run and the sealed build,
+and the replacement had no U.S. Code index. The single sealed run therefore reported the effect comparison as 0 of
+118, with a missing-file error on every bill. The index was rebuilt (`ramseyer sync`), and that check alone was run
+again; the figure above is from that run. It grades nothing against the enrolled text, so no measured figure above
+changed.
+
+Causes, read after the measurement:
+
+- **Older drafting forms.** Most of the 30 not reproduced have instructions not read: 22 "a form not carried out",
+  plus page-and-line wordings such as "after «...» insert", "strike «...» and insert: first ..." and "strike «...»
+  and all that follows", and 3 instructions with no text. The 110th to 112th Congresses drafted differently from the
+  113th on.
+- **The false cleans:**
+  - **H.R. 3606 and H.R. 674 (112th):** a title was struck and replaced, and the enrolled contents entry carries the
+    new title's heading. Ours keeps the old heading, and no warning fires: the entry's link still resolves, and a
+    contents heading that no longer matches its provision is not checked.
+  - **H.R. 725 (111th):** the Senate's matter was enrolled reorganized, its division made a title and its sections
+    renumbered 101 and so on.
+  - **H.R. 3081 (111th):** the enrolled text has a short title ("Continuing Appropriations Act, 2011") that ours
+    lacks; not yet traced.
+
+**Next** (proposed): read the older drafting forms; warn about a contents heading that no longer matches its
+provision; trace H.R. 3081. The 110th to 112th Congresses would then join development, and a fourth round would need
+another sealed set: the 108th and 109th Congresses, if GovInfo has their XML.
