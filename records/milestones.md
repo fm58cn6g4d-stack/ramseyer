@@ -1975,7 +1975,10 @@ is the 113th to 119th Congresses; the sealed set is the 110th to 112th.
   - "on page N from line X through page P line Q, strike all and insert";
   - "strike line X and all that follows through page P line Q" (no commas);
   - "beginning on line N, strike ...", words that may run past that line;
-  - "line X through line Y, strike everything up to the first period";
+  - "line X through line Y, strike everything up to the first period": carried out when the words are one run of
+    text, or when they run from a provision's number to the period ending it (that provision is struck, H.R. 1233);
+    AMBIGUOUS when a number or heading lies in the span otherwise (review of PR #42, which found it could strike a
+    section's number or cut a heading off its sentence);
   - struck lines that end with a provision's heading and opening words, its sub-provisions staying, when the block
     ends with that same provision.
 - **Page and line numbers are matched to the bill's own words**, not to words an earlier instruction inserted
@@ -1990,13 +1993,13 @@ is the 113th to 119th Congresses; the sealed set is the 110th to 112th.
   H.R. 2157 (116th) now matches outright, its H. Con. Res. 45 applied.
 - Not done from the plan: "strike the quotation marks and the second period" (H.R. 208, 114th) is still not read.
 
-**Gate, development** (113th to 119th Congresses, 182 bills; full run at 0f1f057 with the effect comparison):
-**PASS**.
+**Gate, development** (113th to 119th Congresses, 182 bills; full run after the review fixes, with the effect
+comparison): **PASS**.
 
 | Check | Measured |
 | --- | --- |
 | Bill to bill, nothing lost | 182 of 182 |
-| Enrolled text reproduced (>= 90%) | 156 match + 17 enrollment changes = 173 of 182 (95%) |
+| Enrolled text reproduced (>= 90%) | 155 match + 1 match after correction (H.R. 2157, 116th) + 17 enrollment changes = 173 of 182 (95%) |
 | No false clean | 0; flagged 3 (H.R. 1281, 113th; H.R. 589, 115th; H.R. 5334, 119th) |
 | Every instruction not applied has a reason | 0 without |
 | Effect comparison complete | 182 of 182 pairs, 23,616 instructions |
@@ -2043,6 +2046,17 @@ Causes, read after the measurement:
     renumbered 101 and so on.
   - **H.R. 3081 (111th):** the enrolled text has a short title ("Continuing Appropriations Act, 2011") that ours
     lacks; not yet traced.
+
+**Review of PR #42** (changes requested, then fixed):
+
+- The first-period rule, as above. Both of the reviewer's probes are unit tests.
+- A correction is a title correction only when it names the bill's title ("Amend the title", "the title of the
+  bill"), not whenever it contains "the title".
+- The builder reads every page of a bill's actions and sorts them by date and time before taking the House's last
+  decision. Rebuilt with it, the development set has the same 182 bills.
+- The gate counts a bill that matches only once a correction resolution is carried out apart ("match after
+  correction").
+- The sealed result above stands as measured once, before these fixes, and was not measured again.
 
 **Next** (proposed): read the older drafting forms; warn about a contents heading that no longer matches its
 provision; trace H.R. 3081. The 110th to 112th Congresses would then join development, and a fourth round would need

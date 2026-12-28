@@ -95,7 +95,8 @@ def grade(bill: str) -> dict:
            "warnings": [w["message"] for w in res.warnings],
            "unexplained": [s.n for s in res.steps if s.status not in (APPLIED, TITLE) and not s.reason]}
     if got == want:
-        row["result"] = "match"
+        # A bill that matches only once a correction resolution is carried out is counted apart (review of #42).
+        row["result"] = "match after correction" if any(c["status"] == APPLIED for c in fixes) else "match"
     else:
         senate = block_lines(eas)
         hunks, explained, flagged = [], True, False
@@ -228,6 +229,7 @@ def main() -> None:
                          "lossless": False, "all_applied": False, "steps": [], "unexplained": []})
     n = len(rows)
     match = sum(r["result"] == "match" for r in rows)
+    after = sum(r["result"] == "match after correction" for r in rows)
     enrol = sum(r["result"] == "enrollment change" for r in rows)
     flagged = [r["bill"] for r in rows if r["result"] == "flagged"]
     fc = [r["bill"] for r in rows if r["false_clean"]]
@@ -237,13 +239,14 @@ def main() -> None:
     for r in rows:
         for s in r["steps"]:
             status[s["status"]] = status.get(s["status"], 0) + 1
-    rate = (match + enrol) / n if n else 0
+    rate = (match + after + enrol) / n if n else 0
     effect_ok, effect_msg = effect_check(bills) if not a.no_effect else (True, "skipped (--no-effect)")
     tools_ok, tools_msg = tools_check(bills[0])
     checks = [
         ("bill to bill: every pair compares with nothing lost", lossless == n, f"{lossless} of {n}"),
         ("amendment to bill: enrolled text reproduced (match or enrollment change only) >= 90%", rate >= 0.9,
-         f"{match} match + {enrol} enrollment change = {match + enrol} of {n} ({rate:.0%})"),
+         f"{match} match + {after} match after correction + {enrol} enrollment change = {match + after + enrol} of "
+         f"{n} ({rate:.0%})"),
         ("no false clean (a difference a conforming-change warning names is flagged, not a false clean)", not fc,
          f"{len(fc)}" + (f": {', '.join(fc)}" if fc else "") + f"; flagged {len(flagged)}"
          + (f": {', '.join(flagged)}" if flagged else "")),
@@ -258,7 +261,7 @@ def main() -> None:
     out += ["", "Instruction statuses: " + ", ".join(f"{v} {k}" for k, v in sorted(status.items())), "",
             "| Bill | Result | Instructions not applied |", "| --- | --- | --- |"]
     for r in rows:
-        if r["result"] != "match" or not r["all_applied"]:
+        if r["result"] not in ("match",) or not r["all_applied"]:
             na = "; ".join(f"({s['n']}) {s['status']}: {s['reason']}" for s in r["steps"]
                            if s["status"] not in (APPLIED, TITLE))
             out.append(f"| {r['bill']} | {r['result']}{' (' + r.get('error', '') + ')' if r.get('error') else ''} | "

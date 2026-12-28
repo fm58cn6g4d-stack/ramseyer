@@ -80,18 +80,25 @@ def fetch(bill: str, ver: str, ext: str = "xml") -> Path:
 
 
 def actions(bill: str, k: str) -> list[str]:
+    """The bill's action texts, newest first: every page followed, then sorted by date and time (review of #42)."""
     m = re.match(r"(\d+)([a-z]+)(\d+)", bill)
     u = f"https://api.congress.gov/v3/bill/{m.group(1)}/{m.group(2)}/{m.group(3)}/actions?limit=250&api_key={k}"
-    req = urllib.request.Request(u, headers={"User-Agent": "ramseyer"})
-    for attempt in range(5):                           # congress.gov answers 520 now and then
-        try:
-            acts = json.load(urllib.request.urlopen(req, timeout=120))["actions"]
-            break
-        except Exception:
-            if attempt == 4:
-                raise
-            time.sleep(10 * (attempt + 1))
-    time.sleep(0.5)
+    acts = []
+    while u:
+        req = urllib.request.Request(u, headers={"User-Agent": "ramseyer"})
+        for attempt in range(5):                       # congress.gov answers 520 now and then
+            try:
+                d = json.load(urllib.request.urlopen(req, timeout=120))
+                break
+            except Exception:
+                if attempt == 4:
+                    raise
+                time.sleep(10 * (attempt + 1))
+        acts += d["actions"]
+        nxt = (d.get("pagination") or {}).get("next")
+        u = (nxt + ("&" if "?" in nxt else "?") + f"api_key={k}") if nxt and "api_key=" not in nxt else nxt
+        time.sleep(0.5)
+    acts.sort(key=lambda a: (a.get("actionDate") or "", a.get("actionTime") or ""), reverse=True)
     return [a["text"] for a in acts]
 
 
@@ -100,7 +107,8 @@ def concurrence(texts: list[str]) -> str | None:
     (the House amended it further, or went to conference, or the last word on the Senate amendment is a disagreement
     or the Senate receding from it). The record lists the newest action first, and the latest decision counts:
     H.R. 240 (114th) first disagreed and later receded and concurred; H.R. 5021 (113th) disagreed, and the Senate
-    receded, so the House text was enrolled ("disagree" holds "agree": found in the third round)."""
+    receded, so the House text was enrolled ("disagree" holds "agree": found in the third round). `texts` come
+    from `actions`, sorted newest first."""
     if any("conference report" in t.lower() or "with an amendment" in t.lower() and "Senate amendment" in t
            for t in texts):
         return None

@@ -303,6 +303,26 @@ def read_printed(pdf_path: Path) -> Printed:
     return out
 
 
+def _in_head(el) -> bool:
+    return el.tag in ("enum", "header") or any(a.tag in ("enum", "header") for a in el.iterancestors())
+
+
+def _whole_provision(flat: str, pieces, s: int, dot: int) -> bool:
+    """True when [s, dot] runs from a provision's number to the period ending its text: the period is in its
+    text, not a number or heading, and nothing of that provision but closing marks follows it."""
+    at = next(((s0, e0, el) for s0, e0, el, _ in pieces if s0 <= dot < e0), None)
+    first = next((el for s0, e0, el, _ in pieces if e0 > s), None)
+    if at is None or first is None or _in_head(at[2]) or first.tag != "enum":
+        return False
+    prov = first.getparent()
+    if prov is None or prov.tag not in STRUCT_TAGS:
+        return False
+    if flat[dot + 1:at[1]].strip(" \u201d\u2019\"'.;"):
+        return False                               # more words follow in the same text ("act. Then more.")
+    return not any(s0 >= at[1] and (el is prov or any(x is prov for x in el.iterancestors()))
+                   for s0, e0, el, _ in pieces)   # nor any sub-provision after it
+
+
 def _flat(body):
     """The body's text as one string, with each piece's node: [(start, end, element, "text"|"tail")]. A space
     stands between elements, so words of adjoining elements never run together."""
@@ -511,6 +531,14 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
         dot = flat.find(".", s)
         if dot < 0 or dot > e:
             st.status, st.reason = NOT_FOUND, f"no period on page {page}, lines {lines[0]}-{lines[1]}"
+            return True
+        # A number or a heading in the struck span makes "the first period" uncertain: the print ends a heading with
+        # a period ("IN GENERAL.—") that the bill's text does not have, and a number can hold one ("3."). Carried
+        # out then only when the span is one whole provision, from its number to the period that ends it, as in
+        # H.R. 1233; otherwise not (review of #42).
+        if any(_in_head(el) for s0, e0, el, _ in pieces if s0 < dot and e0 > s) and not _whole_provision(flat, pieces, s, dot):
+            st.status, st.reason = AMBIGUOUS, ("a number or heading lies before the first period: which period is "
+                                               "meant is not certain")
             return True
         if not _cut(pieces, s, dot):
             st.status, st.reason = NOT_READ, "the words run across more than one provision"
@@ -1048,7 +1076,7 @@ def apply_corrections(root, conres_root) -> list[Step]:
             else:
                 st.status, st.reason = AMBIGUOUS, "“at the end” of what is not said, and the matter is not whole sections"
             continue
-        if re.search(r"\bthe title\b", f):
+        if re.match(r"(?:to )?the title\b|Amend the title\b", f) or re.search(r"\bthe title of the (?:bill|Act)\b", f):
             st.status, st.reason = TITLE, "corrects the bill's title, which is not part of the text compared"
             continue
         if re.match(r"Page \d+", f):

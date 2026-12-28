@@ -306,9 +306,51 @@ def test_beginning_on_a_line_strike_words_that_run_on():
 
 
 def test_strike_everything_up_to_the_first_period():
+    r, t = run(ins("On page 2, line 2, strike everything up to the first period."), printed=PRINT)
+    assert r.steps[0].status == APPLIED and "within 20 percent" not in t and "The Secretary shall" in t
+
+
+def test_first_period_not_read_through_a_heading():
+    """Review of #42: lines that open with a number and heading leave "the first period" uncertain."""
+    before = render_root(etree.fromstring(BILL))
     r, t = run(ins("On page 2, line 3 through line 4, strike everything up to the first period."), printed=PRINT)
-    assert r.steps[0].status == APPLIED and "Adipiscing" not in t and "CONSECTETUR" not in t.upper().replace(
-        "SEC", "")
+    assert r.steps[0].status == AMBIGUOUS and t == before
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><text>Ipsum dolor."
+                            "</text></section><section><enum>3.</enum><header>Sit</header>"
+                            "<text>Amet elit. Sed do.</text></section></legis-body></bill>")
+    p = printed_of({(1, 1): "SEC. 1. LOREM. Ipsum dolor.", (1, 2): "SEC. 3. SIT. Amet elit. Sed do."})
+    r = apply(bill, eas(ins("On page 1, line 2, strike everything up to the first period.")), p)
+    assert r.steps[0].status == AMBIGUOUS and "<enum>3.</enum>" in etree.tostring(r.root).decode()
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><text>Ipsum."
+                            "</text><subsection><enum>(a)</enum><header>In general</header>"
+                            "<text>The Secretary shall act. Then more.</text></subsection></section>"
+                            "</legis-body></bill>")
+    p = printed_of({(1, 1): "SEC. 1. LOREM. Ipsum.", (1, 2): "(a) IN GENERAL.—The Secretary shall act. Then more."})
+    r = apply(bill, eas(ins("On page 1, line 2, strike everything up to the first period.")), p)
+    assert r.steps[0].status == AMBIGUOUS and "IN GENERAL" in render_root(r.root).upper()
+
+
+def test_first_period_strikes_a_whole_provision_from_its_number():
+    """H.R. 1233 (113th): lines from a paragraph's number to the period ending it strike that paragraph."""
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><text>Ipsum.</text>"
+                            "<paragraph><enum>(1)</enum><header>Dolor</header><text>Sit amet.</text></paragraph>"
+                            "<paragraph><enum>(2)</enum><header>Elit</header><text>Sed do eiusmod.</text></paragraph>"
+                            "</section></legis-body></bill>")
+    p = printed_of({(1, 1): "SEC. 1. LOREM. Ipsum. (1) DOLOR.—Sit amet.", (1, 2): "(2) ELIT.—Sed do eiusmod."})
+    r = apply(bill, eas(ins("On page 1, line 2, strike everything up to the first period.")), p)
+    t = render_root(r.root)
+    assert r.steps[0].status == APPLIED and "Elit" not in t and "eiusmod" not in t and "Sit amet." in t
+
+
+def test_correction_title_only_for_the_title_of_the_bill():
+    """Review of #42: "the title" inside a section-based correction is a text correction, not the bill's title."""
+    from ramseyer.billcompare.amend import apply_corrections
+    cr = etree.fromstring("<resolution><resolution-body><section><text>In section 2, strike <quote>Ipsum</quote> and "
+                          "insert <quote>Nova</quote> in the heading of the title.</text></section>"
+                          "<section><text>Amend the title so as to read: Lorem.</text></section></resolution-body>"
+                          "</resolution>")
+    kinds = [s.status for s in apply_corrections(etree.fromstring(BILL), cr)]
+    assert kinds == [NOT_READ, TITLE]                # a form not carried out, reported as such: not a TITLE
 
 
 def test_line_numbers_name_the_bill_not_inserted_matter():
