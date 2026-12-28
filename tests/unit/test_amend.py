@@ -248,3 +248,140 @@ def test_matter_following_a_line_is_only_quoted_matter():
                             "line 5 and insert the following:"),
                         blk("<paragraph><enum>(2)</enum><text>Nova.</text></paragraph>")), p)
     assert r.steps[0].status == AMBIGUOUS and "labore" in render_root(r.root)
+
+
+# ---- third round -------------------------------------------------------------------------------------------------
+
+REPORTED = """<bill><legis-body><section changed="deleted"><enum>1.</enum><text>Vetus.</text></section></legis-body>
+<action><action-instruction>Strike out all after the enacting clause and insert the part printed in italic
+</action-instruction></action>
+<legis-body><section changed="added"><enum>1.</enum><text>Commissio.</text></section></legis-body></bill>"""
+
+
+def test_in_lieu_of_the_matter_proposed_needs_the_reported_bill():
+    """"In lieu of the matter proposed to be inserted" replaces a committee amendment's matter: the whole text only
+    when the Senate-reported bill shows the committee struck all after the enacting clause."""
+    parts = (ins("In lieu of the matter proposed to be inserted, insert the following:"),
+             blk("<section><enum>1.</enum><header>New</header><text>Nova lex.</text></section>"))
+    r = apply(etree.fromstring(BILL), eas(*parts))
+    assert r.steps[0].status == NOT_READ and "reported" in r.steps[0].reason
+    r = apply(etree.fromstring(BILL), eas(*parts), None, etree.fromstring(REPORTED))
+    assert r.steps[0].status == APPLIED and render_root(r.root).strip() == "SEC. 1. NEW.\nNova lex."
+    partial = REPORTED.replace('<section changed="deleted">', "<section>")      # the committee changed only part
+    r = apply(etree.fromstring(BILL), eas(*parts), None, etree.fromstring(partial))
+    assert r.steps[0].status == NOT_READ
+
+
+def test_strike_section_of_the_bill():
+    r, t = run(ins("Strike section 3 of the bill and insert the following:"),
+               blk("<section><enum>3.</enum><header>Alia</header><text>Altera.</text></section>"))
+    assert r.steps[0].status == APPLIED and "Altera." in t and "REPORT" not in t
+
+
+def test_from_line_through_page_line_strike_all_with_a_head_left():
+    """Struck lines that end with a provision's head, its sub-provisions staying: the block's last unit, the same
+    provision, brings a new head and sub-provisions to put first."""
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header>"
+                            "<subsection><enum>(a)</enum><header>Ipsum</header><text>Dolor sit.</text></subsection>"
+                            "<subsection><enum>(b)</enum><header>Amet</header><text>In this section:</text>"
+                            "<paragraph><enum>(1)</enum><header>Elit</header><text>Sed do.</text></paragraph>"
+                            "</subsection></section></legis-body></bill>")
+    p = printed_of({(1, 1): "SECTION 1. LOREM.", (1, 2): "(a) IPSUM.—Dolor sit.",
+                    (2, 1): "(b) AMET.—In this section:", (2, 2): "(1) ELIT.—Sed do."})
+    r = apply(bill, eas(ins("On page 1 from line 2 through page 2 line 1, strike all and insert:"),
+                        blk("<subsection><enum>(a)</enum><header>Nova</header><text>Nova lex.</text></subsection>"
+                            "<subsection><enum>(b)</enum><header>Amet</header><text>In this section:</text>"
+                            "<paragraph><enum>(1)</enum><header>Prima</header><text>Primum.</text></paragraph>"
+                            "</subsection>")), p)
+    t = render_root(r.root)
+    assert r.steps[0].status == APPLIED
+    assert t.index("Nova lex.") < t.index("(1) Prima") < t.index("Sed do.") and "Dolor sit" not in t
+
+
+def test_beginning_on_a_line_strike_words_that_run_on():
+    r, t = run(ins("On page 2, beginning on line 3, strike <quote>for 2 years</quote>."), printed=PRINT)
+    assert r.steps[0].status == APPLIED and "Adipiscing elit." in t
+    r, t = run(ins("On page 2, beginning on line 1, strike <quote>for 2 years</quote>."), printed=PRINT)
+    assert r.steps[0].status == NOT_FOUND                 # the words do not begin on line 1
+
+
+def test_strike_everything_up_to_the_first_period():
+    r, t = run(ins("On page 2, line 2, strike everything up to the first period."), printed=PRINT)
+    assert r.steps[0].status == APPLIED and "within 20 percent" not in t and "The Secretary shall" in t
+
+
+def test_first_period_not_read_through_a_heading():
+    """Review of #42: lines that open with a number and heading leave "the first period" uncertain."""
+    before = render_root(etree.fromstring(BILL))
+    r, t = run(ins("On page 2, line 3 through line 4, strike everything up to the first period."), printed=PRINT)
+    assert r.steps[0].status == AMBIGUOUS and t == before
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><text>Ipsum dolor."
+                            "</text></section><section><enum>3.</enum><header>Sit</header>"
+                            "<text>Amet elit. Sed do.</text></section></legis-body></bill>")
+    p = printed_of({(1, 1): "SEC. 1. LOREM. Ipsum dolor.", (1, 2): "SEC. 3. SIT. Amet elit. Sed do."})
+    r = apply(bill, eas(ins("On page 1, line 2, strike everything up to the first period.")), p)
+    assert r.steps[0].status == AMBIGUOUS and "<enum>3.</enum>" in etree.tostring(r.root).decode()
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><text>Ipsum."
+                            "</text><subsection><enum>(a)</enum><header>In general</header>"
+                            "<text>The Secretary shall act. Then more.</text></subsection></section>"
+                            "</legis-body></bill>")
+    p = printed_of({(1, 1): "SEC. 1. LOREM. Ipsum.", (1, 2): "(a) IN GENERAL.—The Secretary shall act. Then more."})
+    r = apply(bill, eas(ins("On page 1, line 2, strike everything up to the first period.")), p)
+    assert r.steps[0].status == AMBIGUOUS and "IN GENERAL" in render_root(r.root).upper()
+
+
+def test_first_period_strikes_a_whole_provision_from_its_number():
+    """H.R. 1233 (113th): lines from a paragraph's number to the period ending it strike that paragraph."""
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><header>Lorem</header><text>Ipsum.</text>"
+                            "<paragraph><enum>(1)</enum><header>Dolor</header><text>Sit amet.</text></paragraph>"
+                            "<paragraph><enum>(2)</enum><header>Elit</header><text>Sed do eiusmod.</text></paragraph>"
+                            "</section></legis-body></bill>")
+    p = printed_of({(1, 1): "SEC. 1. LOREM. Ipsum. (1) DOLOR.—Sit amet.", (1, 2): "(2) ELIT.—Sed do eiusmod."})
+    r = apply(bill, eas(ins("On page 1, line 2, strike everything up to the first period.")), p)
+    t = render_root(r.root)
+    assert r.steps[0].status == APPLIED and "Elit" not in t and "eiusmod" not in t and "Sit amet." in t
+
+
+def test_correction_title_only_for_the_title_of_the_bill():
+    """Review of #42: "the title" inside a section-based correction is a text correction, not the bill's title."""
+    from ramseyer.billcompare.amend import apply_corrections
+    cr = etree.fromstring("<resolution><resolution-body><section><text>In section 2, strike <quote>Ipsum</quote> and "
+                          "insert <quote>Nova</quote> in the heading of the title.</text></section>"
+                          "<section><text>Amend the title so as to read: Lorem.</text></section></resolution-body>"
+                          "</resolution>")
+    kinds = [s.status for s in apply_corrections(etree.fromstring(BILL), cr)]
+    assert kinds == [NOT_READ, TITLE]                # a form not carried out, reported as such: not a TITLE
+
+
+def test_line_numbers_name_the_bill_not_inserted_matter():
+    """A later page-and-line instruction is placed by the bill's own words, not words an earlier one inserted."""
+    r, t = run(ins("(1) In section 2, strike subsection (b) and insert the following:"),
+               blk("<subsection><enum>(b)</enum><header>Sed</header><text>Do eiusmod tempor alia.</text></subsection>"),
+               ins("(2) On page 2, line 5, strike <quote>tempor</quote> and insert <quote>nova</quote>."), printed=PRINT)
+    assert [s.status for s in r.steps] == [APPLIED, APPLIED]
+    assert "(c) Sed.—Do eiusmod nova." in t and "tempor alia." in t
+
+
+def test_strike_all_after_the_first_word_keeps_it():
+    bill = etree.fromstring("<resolution><resolution-body><section><enum/><text>That lorem ipsum, namely:</text>"
+                            "</section></resolution-body></resolution>")
+    r = apply(bill, eas(ins("Strike all after the first word, and insert:"),
+                        blk("<list><list-item>dolor sit amet, namely:</list-item></list>")))
+    assert r.steps[0].status == APPLIED
+    assert [x for x in render_root(r.root).splitlines() if x.strip() and x != "SEC. ."] == ["That",
+                                                                                          "dolor sit amet, namely:"]
+
+
+def test_correction_resolution_carried_out():
+    from ramseyer.billcompare.amend import apply_corrections
+    conres = etree.fromstring(
+        "<resolution><resolution-body><section><text>That in the enrollment of the bill H.R. 1, the Clerk of the "
+        "House of Representatives shall make the following correction: In section 2, strike <quote>2 years</quote> "
+        "each place such term appears and insert <quote>3 years</quote>.</text></section></resolution-body>"
+        "</resolution>")
+    root = etree.fromstring(BILL)
+    st = apply_corrections(root, conres)
+    assert [s.status for s in st] == [APPLIED] and "Adipiscing elit for 3 years." in render_root(root)
+    page = etree.fromstring(etree.tostring(conres).replace(b"In section 2, strike", b"Page 2, line 3, strike"))
+    st = apply_corrections(etree.fromstring(BILL), page)
+    assert st[0].status == NOT_READ and "enrolled print" in st[0].reason

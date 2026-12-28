@@ -62,9 +62,11 @@ def write(cmp: Comparison, meta: dict, folder: Path) -> list[Path]:
     return out
 
 
-def amend_files(bill_name: str, bill: bytes, amend_name: str, amendment: bytes, pdf: bytes | None = None):
+def amend_files(bill_name: str, bill: bytes, amend_name: str, amendment: bytes, pdf: bytes | None = None,
+                reported: bytes | None = None):
     """An amendment (bill XML) applied to a bill (bill XML), with the printed bill's PDF for page-and-line
-    amendments. Returns the result, the bill-to-amended comparison and the run facts."""
+    amendments and the Senate-reported bill for "in lieu of the matter proposed to be inserted". Returns the result,
+    the bill-to-amended comparison and the run facts."""
     import tempfile
 
     from lxml import etree
@@ -84,7 +86,11 @@ def amend_files(bill_name: str, bill: bytes, amend_name: str, amendment: bytes, 
             fh.write(pdf)
             fh.flush()
             printed = read_printed(Path(fh.name))
-    res = apply(b_root, a_root, printed)
+    try:
+        r_root = etree.fromstring(reported) if reported is not None else None
+    except etree.XMLSyntaxError as e:
+        raise ValueError(f"could not read the reported bill's XML: {e}") from e
+    res = apply(b_root, a_root, printed, r_root)
     before, after = render_root(b_root, bill_name), render_root(res.root, bill_name)
     cmp = compare(before, after, Path(bill_name).name, Path(bill_name).name + " as amended")
     meta = {"bill": Path(bill_name).name, "amendment": Path(amend_name).name,
