@@ -111,3 +111,33 @@ What is added:
    - A correction resolution still excuses nothing.
 3. Sealed set (113th and 114th Congresses): the same bar, measured once.
 4. and 5. As before: the effect comparison drops no instruction, and the commands and the app write their reports.
+
+### Third round (set Dec 28, 2026; Espen approved going ahead; Espen may change it)
+
+The second round's sealed Congresses (113th, 114th) were looked at after measuring, so they join development:
+development is now the 113th to 119th Congresses. A fresh set is sealed: the 110th to 112th Congresses (GovInfo has
+their XML and PDF, checked first; see `records/verify-first.md`). It is downloaded only after the fixes are committed,
+measured once, and its cases are not read before measuring. Its result is reported as it comes.
+
+What is fixed or added, from the second round's sealed failures:
+
+- **"In lieu of the matter proposed to be inserted."** The second round took this for a Senate amendment to a House
+  amendment. It is not: the Senate committee's amendment struck all after the enacting clause, and the Senate's own
+  amendment replaces the committee's matter (the Senate-reported bill shows it). It is read as a whole-text
+  replacement only when the reported bill shows that; otherwise it stays NOT_READ.
+- **The answer key reads the House's last decision.** "Disagree to the Senate amendment" no longer counts as
+  agreeing, and the latest House action on the Senate amendment decides (a House that disagreed and later receded
+  and concurred has agreed).
+- **More amendment forms:**
+  - "strike section N of the bill and insert";
+  - "on page N from line X through page P line Q, strike all and insert", and the same without commas;
+  - "strike everything up to the first period";
+  - "strike the quotation marks and the second period".
+- **Opening words held in a list item** (a joint resolution's "the following sum is appropriated") are rendered where
+  the enrolled text has them.
+- **Correction resolutions.** When a concurrent resolution directs the clerk to correct the enrollment, its
+  instructions are applied to our result, the same way as the amendment's. A difference that the corrected result
+  then reproduces counts as reproduced. A correction resolution that is not read still excuses nothing.
+
+**Gate, third round:** the same as the second round's, with development = 113th to 119th Congresses and the sealed
+set = 110th to 112th Congresses: at least 90% reproduced and no false clean on each, the sealed set measured once.

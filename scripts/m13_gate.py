@@ -3,16 +3,17 @@ var/m13_report.json.
 
 1. Bill to bill: every version pair in the set (House-passed against enrolled) compares with nothing lost: the
    comparison rebuilds the second version exactly, and every section of each version is in exactly one row.
-2. Amendment to bill, development set (117th and 118th Congresses): applying the Senate amendment to the
+2. Amendment to bill, development set (113th to 119th Congresses, third round): applying the Senate amendment to the
    House-passed bill reproduces the enrolled text in at least 90% of cases, with no false clean (every instruction
    APPLIED but the text differs), and every instruction not applied carries a reason.
-3. Sealed (113th and 114th, second round): the same, measured once with --sealed, its cases not read before.
+3. Sealed (110th to 112th, third round): the same, measured once with --sealed, its cases not read before.
 
 Texts are compared with spacing removed: the published XML's spacing is typesetting ("35 percent ’" in one file,
 "35 percent’" in the other), not text. A difference is an enrollment change, counted separately because no amendment can
 produce it, only when it is explained: it is typographic (punctuation, hyphens or case); or our text is the Senate's
-inserted text word for word and the enrolled text in its place is not. A concurrent resolution correcting the
-enrollment, in congress.gov's record, is noted but excuses nothing. Any other difference counts against the gate, and as a false clean when every instruction
+inserted text word for word and the enrolled text in its place is not; or a conforming-change warning names it
+(flagged). A concurrent resolution correcting the enrollment, in congress.gov's record, has its instructions carried
+out on our result (third round); one not read excuses nothing. Any other difference counts against the gate, and as a false clean when every instruction
 was applied.
 
 Run scripts/build_m13_set.py first."""
@@ -31,12 +32,14 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from lxml import etree  # noqa: E402
 
-from ramseyer.billcompare.amend import APPLIED, TITLE, apply, needs_print, read_printed  # noqa: E402
+from ramseyer.billcompare.amend import (APPLIED, TITLE, apply, apply_corrections, needs_print,  # noqa: E402
+                                         read_printed)
 from ramseyer.billcompare.compare import compare, normal_text, rebuild, rebuild_old, sections  # noqa: E402
 from ramseyer.parse.xmltext import render, render_root  # noqa: E402
 
 VAR = ROOT / "var" / "m13"
 MANIFEST_CORRECTIONS: dict[str, list[str]] = {}
+MANIFEST_RESOLUTIONS: dict[str, list[str]] = {}
 
 
 def squash(text: str) -> list[str]:
@@ -73,12 +76,22 @@ def grade(bill: str) -> dict:
     eh, eas = etree.parse(str(eh_p)).getroot(), etree.parse(str(eas_p)).getroot()
     pdf = VAR / "pdf" / f"{bill}eh.pdf"
     printed = read_printed(pdf) if needs_print(eas) and pdf.exists() else None
+    rs_p = VAR / "xml" / f"{bill}rs.xml"
+    reported = etree.parse(str(rs_p)).getroot() if rs_p.exists() else None
     t0 = time.time()
-    res = apply(eh, eas, printed)
+    res = apply(eh, eas, printed, reported)
+    # A correction resolution directs the clerk to change the enrollment: its instructions are carried out on our
+    # result too (third round). Read or not, it excuses nothing by itself.
+    fixes = []
+    for cr in MANIFEST_RESOLUTIONS.get(bill) or []:
+        p = VAR / "conres" / f"{cr}.xml"
+        if p.exists():
+            fixes += [dict(s.as_dict(), resolution=cr) for s in apply_corrections(res.root, etree.parse(str(p)).getroot())]
     eh_text, enr_text = render(eh_p), render(enr_p)
     ours = render_root(res.root)
     got, want = squash(ours), squash(enr_text)
-    row = {"bill": bill, "steps": [s.as_dict() for s in res.steps], "all_applied": res.all_applied,
+    row = {"bill": bill, "steps": [s.as_dict() for s in res.steps], "corrections": fixes,
+           "all_applied": res.all_applied,
            "warnings": [w["message"] for w in res.warnings],
            "unexplained": [s.n for s in res.steps if s.status not in (APPLIED, TITLE) and not s.reason]}
     if got == want:
@@ -198,12 +211,13 @@ def tools_check(bill: str) -> tuple[bool, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sealed", action="store_true", help="measure the sealed set, 113th and 114th (once)")
+    ap.add_argument("--sealed", action="store_true", help="measure the sealed set, 110th to 112th (once)")
     ap.add_argument("--no-effect", action="store_true", help="skip check 4 (the effect comparison, the slow part)")
     a = ap.parse_args()
     split = "sealed" if a.sealed else "dev"
     manifest = json.loads((ROOT / "tests" / "oracle" / ("m13_sealed.json" if a.sealed else "m13_set.json")).read_text())
     MANIFEST_CORRECTIONS.update({r["bill"]: r.get("enrollment_corrections") or [] for r in manifest["bills"]})
+    MANIFEST_RESOLUTIONS.update({r["bill"]: r.get("correction_resolutions") or [] for r in manifest["bills"]})
     bills = [r["bill"] for r in manifest["bills"] if r["split"] == split]
     rows = []
     for b in bills:
@@ -237,7 +251,7 @@ def main() -> None:
         ("effect comparison: every instruction of both versions appears once", effect_ok, effect_msg),
         ("ramseyer compare, ramseyer amend and the app's Compare view write their reports", tools_ok, tools_msg),
     ]
-    out = [f"# M13 gate ({'sealed: 113th, 114th' if a.sealed else 'development: 115th to 119th'})", "",
+    out = [f"# M13 gate ({'sealed: 110th to 112th' if a.sealed else 'development: 113th to 119th'})", "",
            f"Generated {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}; {n} bills where the House agreed to the "
            "Senate amendment.", "", "| Check | Result | Measured |", "| --- | --- | --- |"]
     out += [f"| {c} | {'PASS' if ok else 'FAIL'} | {m} |" for c, ok, m in checks]
@@ -249,6 +263,11 @@ def main() -> None:
                            if s["status"] not in (APPLIED, TITLE))
             out.append(f"| {r['bill']} | {r['result']}{' (' + r.get('error', '') + ')' if r.get('error') else ''} | "
                        f"{na or '—'} |")
+    fixes = [(r["bill"], c) for r in rows for c in r.get("corrections", [])]
+    if fixes:
+        out += ["", "Correction resolutions carried out on our result:", ""]
+        out += [f"- {b}, {c['resolution']} ({c['n']}): {c['status']}" + (f": {c['reason']}" if c.get("reason") else "")
+                for b, c in fixes]
     out += ["", "## Differences from the enrolled text (spacing removed), for checking by hand", ""]
     for r in rows:
         for h in r.get("hunks", []):

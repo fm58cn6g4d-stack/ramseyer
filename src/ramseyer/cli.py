@@ -174,6 +174,8 @@ def compare_cmd(old: str = typer.Argument(..., help="The earlier version (.xml, 
 def amend_cmd(bill: str = typer.Argument(..., help="The bill as passed (published bill XML)."),
               amendment: str = typer.Argument(..., help="The amendment to it (published bill XML)."),
               printed: str = typer.Option(None, "--print", help="The bill's printed PDF, for page-and-line amendments."),
+              reported: str = typer.Option(None, "--reported", help="The Senate-reported bill (XML), for \"in lieu of the "
+                                           "matter proposed to be inserted\"."),
               out: str = typer.Option("amend-report", help="Report folder to write.")) -> None:
     """Apply an amendment to the bill it amends (M13): each instruction is applied, or reported as not found,
     ambiguous or not read with its reason. Writes amend.html (instructions and a redline of the bill as amended),
@@ -183,7 +185,8 @@ def amend_cmd(bill: str = typer.Argument(..., help="The bill as passed (publishe
     from ramseyer.billcompare.report import amend_files, write_amend
     try:
         res, cmp, after, meta = amend_files(bill, Path(bill).read_bytes(), amendment, Path(amendment).read_bytes(),
-                                            Path(printed).read_bytes() if printed else None)
+                                            Path(printed).read_bytes() if printed else None,
+                                            Path(reported).read_bytes() if reported else None)
     except ValueError as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1)

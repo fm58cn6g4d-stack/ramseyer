@@ -184,6 +184,11 @@ def render_root(root, name="bill") -> str:
             # sums in this Act are appropriated ...", H.R. 2157, 116th, as the Senate amendment has it). Never
             # dropped.
             lines.append(inline(c))
+        elif c.tag == "list":
+            # A list directly in the body: a joint resolution's opening words, as the Senate amendment holds them
+            # ("the following sum is appropriated ...", H.J. Res. 76, 113th). Never dropped.
+            for item in c.iter("list-item"):
+                lines.append(inline(item))
         elif isinstance(c.tag, str):
             _render(c, lines, False)
     return "\n".join(line for line in lines if line.strip()) + "\n"
