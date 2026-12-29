@@ -47,6 +47,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.tier("CLAUDE.md"), 3)
         self.assertEqual(self.tier("CONTRIBUTING.md"), 3)
         self.assertEqual(self.tier("tests/oracle/labels.json"), 3)
+        self.assertEqual(self.tier("tests/oracle/m13_exceptions.json"), 3)
         self.assertEqual(self.tier("tests/oracle/m6_baseline.json"), 2)
         self.assertEqual(self.tier("docs/06-dry-run.md"), 2)
         self.assertEqual(self.tier("ramseyer.toml"), 2)
