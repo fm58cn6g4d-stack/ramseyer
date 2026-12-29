@@ -185,3 +185,31 @@ What is fixed or added, from the third round's sealed failures:
 **Gate, fourth round:** at least 90% reproduced and no false clean on development (110th to 119th House bills) and,
 separately, on the sealed set (Senate bills, 110th to 119th), the sealed set measured once. The other M13 checks
 stay as they are.
+
+**What was done in the fourth round** (Dec 29, 2026; measured results in `records/milestones.md`):
+
+- The page-and-line reader first rewrites each instruction into one standard wording (commas, "thru", "lines
+  17–19", "between lines 16 and 17", "strike «x» insert", unquoted words after "insert:" or in a block of bare text),
+  then one set of patterns takes apart place, anchor, verb and matter. New anchors: a mark named in words ("after
+  the semicolon"), "through the end period", "and insert a period". New forms: whole lines replaced by words;
+  struck words running from one provision through whole provisions after it; a title struck with its contents
+  entries; "strike section N and all that follows".
+- Words are replaced across inline markup inside one provision (a quoted term inside the struck words), all or
+  nothing. "Each place it appears" checks every place before changing any.
+- The contents-heading case (H.R. 3606 and H.R. 674, 112th) needed no new warning: the warnings already named the
+  lines. The gate's rule was too narrow; it now also counts an enrolled line that a warning names. Both bills are
+  now flagged, not false cleans.
+- H.R. 3081 (111th) was traced: its short title sits in an `<appropriations-small>` container, which the renderer
+  left out. Bill comparison and the amendment report now render the headings and words of such containers (and
+  lists inside provisions). The parser's reading is unchanged, checked byte for byte on 696 files, so M4 to M12 do
+  not move. H.R. 725 (111th) was traced: the enrolled bill departs from what both chambers passed (evidence in
+  `records/verify-first.md`). It stays counted as a false clean. Excusing it would be a hand-made exception to the
+  answer key, which is Espen's decision, like an M6 editorial label.
+- An instruction with no text before a list numbered (1) is EMPTY: nothing to do. Any other empty instruction stays
+  NOT_READ ("the instruction has no text").
+- Two grading rules were added. A slip in the House's own text, which no instruction touched, corrected at
+  enrollment (one line, one place, at most three letters, no digits: "Not later the 180 days"). And a table with no
+  words that the enrolled bill leaves out.
+- Every gate report names the commit it ran at, and says when the tree had uncommitted changes.
+- Speed: page windows are aligned near the page named, and text pieces are found by bisection. The largest
+  110th to 112th bills took minutes per instruction before.

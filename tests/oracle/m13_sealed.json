@@ -1,1090 +1,1627 @@
 {
- "source": "GovInfo BILLS collection: eas and enr published, no eah",
- "built": "2026-12-28",
+ "source": "GovInfo BILLS collection: eah and enr published, no eas",
+ "built": "2026-12-29",
  "counts": {
   "sealed": 118
  },
- "excluded_amended_back": 28,
+ "excluded_amended_back": 9,
  "excluded_no_concurrence_action": [
-  "110hr1",
-  "110hr1429",
-  "110hr1495",
-  "110hr1585",
-  "110hr1591",
-  "110hr2082",
-  "110hr2272",
-  "110hr2419",
-  "110hr2669",
-  "110hr3043",
-  "110hr3222",
-  "110hr4040",
-  "110hr4137",
-  "111hjres45",
-  "111hr1",
-  "111hr2194",
-  "111hr2346",
-  "111hr2647",
-  "111hr2892",
-  "111hr2918",
-  "111hr2996",
-  "111hr2997",
-  "111hr3183",
-  "111hr3288",
-  "111hr3962",
-  "111hr4173",
-  "111hr627",
-  "112hr1540",
-  "112hr2055",
-  "112hr2112",
-  "112hr3630",
-  "112hr4310",
-  "112hr4348",
-  "112hr658"
+  "111s454",
+  "112s365",
+  "114s1177",
+  "114s2943",
+  "114s524",
+  "116s1790",
+  "118s3791",
+  "118s4367",
+  "118s709"
  ],
  "not_downloaded": [
   {
-   "bill": "110hr1124",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr1124eas.xml, line 70)"
+   "bill": "110s1",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s1es"
   },
   {
-   "bill": "110hr2358",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr2358eas.xml, line 70)"
+   "bill": "110s1104",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s1104enr"
   },
   {
-   "bill": "110hr2640",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr2640eas.xml, line 70)"
+   "bill": "110s1492",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s1492es"
   },
   {
-   "bill": "110hr2761",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr2761eas.xml, line 70)"
+   "bill": "110s2135",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s2135enr"
   },
   {
-   "bill": "110hr327",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr327eas.xml, line 70)"
+   "bill": "110s2371",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s2371enr"
   },
   {
-   "bill": "110hr3311",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3311eas.xml, line 70)"
+   "bill": "110s2403",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s2403enr"
   },
   {
-   "bill": "110hr3403",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3403eas.xml, line 70)"
+   "bill": "110s597",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s597enr"
   },
   {
-   "bill": "110hr3432",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3432eas.xml, line 70)"
+   "bill": "110s602",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s602es"
   },
   {
-   "bill": "110hr3648",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3648eas.xml, line 70)"
+   "bill": "110s793",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s793enr"
   },
   {
-   "bill": "110hr3678",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3678eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr3690",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3690eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr3996",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr3996eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr434",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr434eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr493",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr493eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr5140",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr5140eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr556",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr556eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr5618",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr5618eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr6063",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr6063eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr660",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr660eas.xml, line 70)"
-  },
-  {
-   "bill": "110hr802",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (110hr802eas.xml, line 70)"
-  },
-  {
-   "bill": "111hr1107",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (111hr1107eh.xml, line 70)"
-  },
-  {
-   "bill": "111hr3360",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (111hr3360eas.xml, line 70)"
-  },
-  {
-   "bill": "111hr3590",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (111hr3590eas.xml, line 70)"
-  },
-  {
-   "bill": "111hr5116",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (111hr5116eas.xml, line 70)"
-  },
-  {
-   "bill": "111hr81",
-   "reason": "XMLSyntaxError: Opening and ending tag mismatch: link line 69 and head, line 70, column 10 (111hr81eas.xml, line 70)"
+   "bill": "110s966",
+   "reason": "FileNotFoundError: GovInfo has no XML for 110s966enr"
   }
  ],
  "bills": [
   {
-   "bill": "110hjres62",
+   "bill": "110s1193",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10116-10117)",
+   "concurred": "Senate agreed to House amendments by Unanimous Consent. (consideration: CR S10676-10678; text as Senate agreed to House amendment: CR S10676-10678)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr1195",
+   "bill": "110s2146",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 358 - 51, 11 Present (Roll no. 229). (text as House agreed to Senate amendm",
+   "concurred": "Senate agreed to House amendment by Unanimous Consent. (text as Senate agreed to House amendment: CR S5704-5705)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr1343",
+   "bill": "110s2162",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H9923-9924)",
+   "concurred": "Senate agreed to the House amendment to the bill by Unanimous Consent. (consideration: CR S10017-10018; text as Senate agreed to House amendment: CR S10017)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr1424",
+   "bill": "110s2929",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 263 - 171 (Roll no. 681). (text as House agreed to Senate amendment: CR H10712-10755)",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR S8329-8330; text of measure as Senate agreed to House amendment)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr1777",
+   "bill": "110s3001",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H10264)",
+   "concurred": "Senate agreed to the House amendment to the bill by Unanimous Consent. (consideration: CR S9977-9981; text as Senate agreed to House amendment: CR S9977)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr2608",
+   "bill": "110s3023",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote.",
+   "concurred": "Senate agreed to the House amendment to the bill by Unanimous Consent. (consideration: CR S10016-10017; text as Senate agreed to House amendment: CR S10016)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr2786",
+   "bill": "110s431",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H10216-10220)",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR S10182-10183; text as Senate agreed to House amendment: CR S10182-10183)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr2963",
+   "bill": "110s496",
    "congress": 110,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to without objection.",
+   "concurred": "Senate agreed to House amendment by Unanimous Consent. (consideration: CR S9872-9874; text as Senate agreed to House amendment: CR S9872-9874)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "110hr3068",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H10140)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr3564",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agree to Senate amendment: CR H6426)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr3986",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR 9/17/2008 H8341)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr4120",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 418 - 0 (Roll no. 656). (consideration: CR H10058-10059; text as House agre",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5057",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H10255)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5159",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10673-10677)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5265",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10176-10177)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5350",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10615)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5501",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 303 - 115 (Roll no. 531). (text as House agreed to Senate amendment: CR H7079-7110)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5571",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H10267)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5683",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H7881-7883)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5690",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H6171)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5715",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: 388 - 21 (Roll no. 239). (text as House agreed to Senate amendments: CR H2983-2984)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5834",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR H8659)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr5938",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendment: CR H8075-8076)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr6098",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10625)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr634",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H5535)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr6460",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 411 - 9 (Roll no. 665). (consideration: CR H10305; text as House agreed to ",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr6469",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10807)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr6532",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 376 - 29 (Roll no. 587). (text as House agreed to Senate amendment: CR H803",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr6849",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10623-10625)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr7222",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H10710-10712)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "110hr928",
-   "congress": 110,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by recorded vote (2/3 required): 414 - 0 (Roll No. 661).",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr1061",
+   "bill": "111s1749",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendment: CR H8300)",
+   "concurred": "Senate agreed to House amendment by Unanimous Consent. (consideration: CR S6456; text as Senate agreed to House amendment: CR S6456)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1256",
+   "bill": "111s1929",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 307 - 97 (Roll no. 335). (text as House agreed to Senate amendment: CR H6630-6651)",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S10943; text as House agreed to Senate amendments: CR H10943)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1388",
+   "bill": "111s1963",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 275 - 149 (Roll no. 169). (text as House agreed to Senate amendment: CR H4145-4181)",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR S2566-2573; text as Senate agreed to House amendment: CR S2566)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1454",
+   "bill": "111s2868",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H6832-6833)",
+   "concurred": "Senate agreed to the House amendments by Unanimous Consent. (consideration: CR S7557; text as Senate agreed to House amendments: CR S7557)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr146",
+   "bill": "111s3397",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 285 - 140 (Roll no. 153). (consideration: CR H3972-3985; text as House agreed to Senate amendments: CR H3854-397",
+   "concurred": "Senate concurred in House Amendment to Senate bill by Unanimous Consent. (consideration: CR S7770; text as Senate agreed to House amendment in Senate: CR S7770)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1517",
+   "bill": "111s3689",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H6963-6964)",
+   "concurred": "Senate agreed to the House amendments by Unanimous Consent. (consideration: CR S8204; text as Senate agreed to House amendment: CR S8204)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1722",
+   "bill": "111s3817",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 254 - 152 (Roll no. 578). (consideration: CR H7563-7568, H7575; text as House agreed to Senate amendment: CR H756",
+   "concurred": "Senate agreed to House Amendment by Unanimous Consent. (consideration: CR S8807-8809; text as Senate agreed to House amendment: CR S8807)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1746",
+   "bill": "111s896",
    "congress": 111,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H8814-8815)",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR S5588-5589)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "111hr1777",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by recorded vote (2/3 required): 411 - 0 (Roll no. 423). (text as House agreed to Senate amendment: CR H7102-7107",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 290 - 135 (Roll No. 50). (text as House agreed to Senate amendment: CR H934-961)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2142",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 216 - 139 (Roll no. 660). (text as House agreed to Senate amendment: CR H8852-8857)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2701",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 244 - 181 (Roll no. 558). (text as House agreed to Senate amendment: CR H7276-7301)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2711",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 416 - 0 (Roll no. 299). (text as House agreed to Senate amendments: CR H37",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2751",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 215 - 144 (Roll no. 661). (text as House agreed to Senate amendment: CR H8861-8884)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2765",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H6126-6127)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr2941",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H8541-8543; text as House agreed to Senate amendment: CR H8541)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3081",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by recorded vote: 228 - 194 (Roll no. 564). (text as House agreed to Senate amendments: CR H7372-7375)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3219",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR H7321-7330)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3548",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays (2/3 required): 403 - 12 (Roll No. 859). (text as House agreed to Senate amendment: CR H1238",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3562",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 409 - 0 (Roll no. 528). (text as House agreed to Senate amendment: CR 9/15",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3614",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H10021; text as House agreed to Senate amendment: CR H10021)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3940",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 386 - 5 (Roll no. 565). (text as House agreed to Senate amendments: CR H73",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3961",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 315 - 97 (Roll no. 67). (text as House agreed to Senate amendments: CR H895)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3978",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendment: CR H6694)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr3980",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H7073-7074)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4337",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H8412-8417)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4573",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR H2512)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4748",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H8813)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4783",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 256 - 152 (Roll no. 584). (text as House agreed to Senate amendments: CR H7658-7685)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4840",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR H5560-5561)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4851",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by recorded vote: 289 - 112 (Roll no. 211). (text as House agreed to Senate amendment: CR H2615-2616)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4872",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by the Yeas and Nays: 220 - 207 (Roll no. 194). (text as House agreed to Senate amendment: CR H2429)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr4994",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 409 - 2 (Roll no. 626). (text as House agreed to Senate amendments: CR H82",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr5283",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H7819)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr5297",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 237 - 187 (Roll no. 539). (text as House agreed to Senate amendment: CR H6905-6930)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr553",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H7075-7076)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr5610",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote.",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr5712",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendment: CR H7618)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr5809",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: H8792-8793)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr5901",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to without objection. (text as House agreed to Senate amendments: CR H8977-8978)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr6198",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H8535; text as House agreed to Senate amendment: CR H8535)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr628",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by recorded vote (2/3 required): 371 - 1 (Roll no. 651). (text as House agreed to Senate amendment: CR 12/16/2010",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr6517",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H8982-8983)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr6523",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to without objection.",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr689",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H5514-5515)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr714",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR H7008)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr725",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 326 - 92 (Roll no. 455). (text as House agreed to Senate amendment: CR H585",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr730",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 397 - 10 (Roll no. 16). (text as House agreed to Senate amendment: CR 1/20/",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr847",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 206 - 60 (Roll no. 664). (text as House agreed to Senate amendment: CR H8947-8958)",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "111hr946",
-   "congress": 111,
-   "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 341 - 82 (Roll no. 562). (text as House agreed to Senate amendments: CR H7",
-   "enrollment_corrections": [],
-   "correction_resolutions": []
-  },
-  {
-   "bill": "112hr1059",
+   "bill": "112s1959",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR 12/19/2011 H9937-9938)",
+   "concurred": "Senate agreed to House amendment by Voice Vote. (consideration: CR S5624-5625; text as Senate agreed to House amendment: CR S5624-5625)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr1363",
+   "bill": "112s2038",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 348 - 70 (Roll no. 253). (text as House agreed to Senate amendment: CR 4/8/2011 H2565-2566)",
+   "concurred": "Senate agreed to House amendment to the bill (S. 2038) by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr1383",
+   "bill": "112s278",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 424 - 0 (Roll no. 638). (consideration: CR H5507-5508; text as House agree",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR S8780; text of measure as agreed to in House: CR S8780)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr1464",
+   "bill": "112s300",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to without objection. (text as House agreed to Senate amendment: CR H7521)",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR 9/21/2012 S6672)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr1627",
+   "bill": "112s3187",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR H5416-5428)",
+   "concurred": "Senate agreed to House amendment to the bill (S. 3187) by Yea-Nay Vote. 92 - 4. Record Vote Number: 168. (consideration: CR S4626)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr1801",
+   "bill": "112s710",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR 12/19/2011 H9936)",
+   "concurred": "Senate agreed to the House amendment by Unanimous Consent. (consideration: CR 9/21/2012 S6672-6673; text as Senate agreed to House amendment: CR 9/21/2012 S6673)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr1892",
+   "bill": "112s743",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 396 - 23 (Roll no. 939). (text as House agreed to Senate amendment: CR H980",
+   "concurred": "Senate agreed to House amendment to the bill (S.743) by Unanimous Consent. (consideration: CR S6761; text as Senate agreed to House amendment: CR S6761)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2017",
+   "bill": "112sjres22",
    "congress": 112,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to without objection. (text as House agreed to Senate amendments: CR H6463-6465)",
+   "concurred": "Senate agreed to the House amendment to Senate bill by Unanimous Consent. (consideration: CR S8466; text as Senate agreed to House amendment: CR S8466)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2056",
-   "congress": 112,
+   "bill": "113s1086",
+   "congress": 113,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR 12/19/2011 H9933-9934)",
+   "concurred": "Senate agreed to House amendment to Senate bill by Yea-Nay Vote. 88 - 1. Record Vote Number: 276. (consideration: CR S6013)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2076",
-   "congress": 112,
+   "bill": "113s1254",
+   "congress": 113,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H7560; text as House agreed to Senate amendment: CR 12/31/2012 H7491-7492)",
+   "concurred": "Senate agreed to House amendment to Senate bill by Unanimous Consent. (consideration: CR S3771; text as Senate agreed to House amendment: CR S3771)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2297",
-   "congress": 112,
+   "bill": "113s25",
+   "congress": 113,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H4001-4002)",
+   "concurred": "Senate agreed to House amendment to Senate bill by Yea-Nay Vote. 95 - 3. Record Vote Number: 35. (consideration: CR S934-935; text as Senate agreed to House amendment: CR S934)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 81, enrollment corrections on S. 25 have been made."
+   ],
+   "correction_resolutions": [
+    "113hconres81"
+   ]
+  },
+  {
+   "bill": "113s252",
+   "congress": 113,
+   "split": "sealed",
+   "concurred": "Senate agreed to House amendments to Senate bill by Unanimous Consent. (consideration: CR S8069)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2453",
-   "congress": 112,
+   "bill": "113s540",
+   "congress": 113,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by the Yeas and Nays: (2/3 required): 370 - 19 (Roll no. 607). (consideration: CR H6390-6391; text as House agre",
+   "concurred": "Senate agreed to House amendment to Senate bill by Yea-Nay Vote. 55 - 43. Record Vote Number: 34. (text as Senate agreed to House amendment: CR S933)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 82, enrollment corrections on S. 540 have been made."
+   ],
+   "correction_resolutions": [
+    "113hconres82"
+   ]
+  },
+  {
+   "bill": "113s793",
+   "congress": 113,
+   "split": "sealed",
+   "concurred": "Senate agreed to House amendment by Unanimous Consent. (consideration: CR 9/24/2013 S6901)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2527",
-   "congress": 112,
+   "bill": "114s1172",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H5072-5073)",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S1349)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2606",
-   "congress": 112,
+   "bill": "114s1356",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H6350)",
+   "concurred": "Senate agreed to the House amendment to the Senate bill (S. 1356) by Yea-Nay Vote. 91 - 3. Record Vote Number: 301. (text as Senate agree to the House amendment: CR S7875)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 90, enrollment corrections on S. 1356 have been made."
+   ],
+   "correction_resolutions": [
+    "114hconres90"
+   ]
+  },
+  {
+   "bill": "114s1523",
+   "congress": 114,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (text as Senate agreed to House amendment: CR S2794)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2832",
-   "congress": 112,
+   "bill": "114s1550",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 307 - 122 (Roll no. 784). (text as House agreed to Senate amendment: CR 10/11/2011 H6771-6777)",
+   "concurred": "Senate agreed to House amendment to Senate bill by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2867",
-   "congress": 112,
+   "bill": "114s1580",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendment (CR H9810)",
+   "concurred": "Senate agreed to House amendment to the Senate bill by Unanimous Consent. (consideration: CR S1349)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr2944",
-   "congress": 112,
+   "bill": "114s1635",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H6841)",
+   "concurred": "Senate agreed to the House amendment to S. 1635 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 181, enrollment corrections on S. 1635 have been made."
+   ],
+   "correction_resolutions": [
+    "114hconres181"
+   ]
+  },
+  {
+   "bill": "114s192",
+   "congress": 114,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Voice Vote. (text as Senate agree to the House amendment: CR S1794)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr3321",
-   "congress": 112,
+   "bill": "114s2276",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H7875-7876)",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S3831)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr347",
-   "congress": 112,
+   "bill": "114s2328",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 388 - 3 (Roll no. 73). (text as House agreed to Senate amendment: CR H953)",
+   "concurred": "Senate agreed to the House amendment to S. 2328 by Yea-Nay Vote. 68 - 30. Record Vote Number: 116.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr3606",
-   "congress": 112,
+   "bill": "114s246",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 380 - 41 (Roll no. 132). (text as House agreed to Senate amendment: CR H158",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S6286)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr3783",
-   "congress": 112,
+   "bill": "114s2577",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 386 - 6 (Roll no. 630). (text as House agreed to Senate amendment: CR H6840",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S6679; text as Senate agreed to the House amendment: CR S6679)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr4057",
-   "congress": 112,
+   "bill": "114s2754",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 392 - 3 (Roll no. 650). (text as House agreed to Senate amendment: CR H7439",
+   "concurred": "Senate agreed to the House amendments to the Senate bill by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr4212",
-   "congress": 112,
+   "bill": "114s2854",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by recorded vote (2/3 required): 378 - 37 (Roll no. 657). (text as House agreed to Senate amendment: CR 12/30/201",
+   "concurred": "Senate agreed to the House amendment to S. 2854 by Voice Vote.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr443",
-   "congress": 112,
+   "bill": "114s2971",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 410 - 5 (Roll no. 656). (text as House agreed to Senate amendment: CR 12/31",
+   "concurred": "Senate agreed to the House amendment to S. 2971 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr4849",
-   "congress": 112,
+   "bill": "114s546",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H3147-3148)",
+   "concurred": "Senate agreed to the House amendment to S. 546 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr514",
-   "congress": 112,
+   "bill": "114s599",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to by the Yeas and Nays: 279 - 143 (Roll no. 66). (text as House agreed to Senate amendment: CR H1075)",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S8175; text as Senate agreed to the House amendment: CR S8175)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr515",
-   "congress": 112,
+   "bill": "114s612",
+   "congress": 114,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendments Agreed to by voice vote. (text as House agreed to Senate amendments: CR 12/19/2011 H9938)",
+   "concurred": "Senate agreed to House amendment to S. 612 by Yea-Nay Vote. 78 - 21. Record Vote Number: 163. (consideration: CR S7004)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 183, enrollment corrections on S. 612 have been made."
+   ],
+   "correction_resolutions": [
+    "114hconres183"
+   ]
+  },
+  {
+   "bill": "115s1083",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1083 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr5740",
-   "congress": 112,
+   "bill": "115s1091",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (text as House agreed to Senate amendment: CR H3250)",
+   "concurred": "Senate agreed to the House amendments to S. 1091 by Unanimous Consent. (consideration: CR S4351)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr6029",
-   "congress": 112,
+   "bill": "115s114",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H7559; text as House agreed to Senate amendment: CR 12/30/2012 H7453-7454)",
+   "concurred": "Senate agreed to the House amendments to the Senate bill by Voice Vote. (text as Senate agree to the House amendment: CR S4686)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr6328",
-   "congress": 112,
+   "bill": "115s1182",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideraation: CR H7559; text as House agreed to Senate amendment: CR 12/30/2012 H7447)",
+   "concurred": "Senate agreed to the House amendments to S. 1182 by Yea-Nay Vote. 86 - 12. Record Vote Number: 173.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr6364",
-   "congress": 112,
+   "bill": "115s1311",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: 401 - 5 (Roll no. 654). (text as House agreed to Senate amendment: CR H7496-7497)",
+   "concurred": "Senate agreed to House amendment to S. 1311 by Unanimous Consent. (consideration: CR S7628; text: CR S7628)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr6586",
-   "congress": 112,
+   "bill": "115s1312",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendment Agreed to without objection. (text as House agreed to Senate amendment: CR H7584-7585)",
+   "concurred": "Senate agreed to House amendment to S. 1312 by Unanimous Consent. (consideration: CR S7628; text: CR S7628)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr6621",
-   "congress": 112,
+   "bill": "115s139",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by voice vote. (consideration: CR H7559; text as House agreed to Senate amendment: CR 12/30/2012 H7455-7456)",
+   "concurred": "Senate agreed to the House amendment to S. 139 by Yea-Nay Vote. 65 - 34. Record Vote Number: 12.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 98, enrollment corrections on S. 139 have been made."
+   ],
+   "correction_resolutions": [
+    "115hconres98"
+   ]
+  },
+  {
+   "bill": "115s1595",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1595 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr674",
-   "congress": 112,
+   "bill": "115s188",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 422 - 0 (Roll no. 853). (text as House agreed to Senate amendment: CR H7643",
+   "concurred": "Senate agreed to the House amendments to the Senate bill by Unanimous Consent. (consideration: CR S1738-1739)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr8",
-   "congress": 112,
+   "bill": "115s2074",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House agree to the Senate amendments Agreed to by recorded vote: 257 - 167 (Roll no. 659). (text as House agreed to Senate amendment: CR H7536-7551)",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S7141)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr886",
-   "congress": 112,
+   "bill": "115s2152",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 409 - 2, 2 Present (Roll no. 120). (text as House agreed to Senate amendmen",
+   "concurred": "Senate agreed to the House amendment to S. 2152 by Unanimous Consent. (consideration: CR S7065-7066)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   },
   {
-   "bill": "112hr915",
-   "congress": 112,
+   "bill": "115s2248",
+   "congress": 115,
    "split": "sealed",
-   "concurred": "On motion that the House suspend the rules and agree to the Senate amendment Agreed to by the Yeas and Nays: (2/3 required): 397 - 4 (Roll no. 610). (text as House agreed to Senate amendment: CR H6437",
+   "concurred": "Senate agreed to the House amendment to S. 2248 by Unanimous Consent. (consideration: CR S7896)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s2372",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 2372 by Yea-Nay Vote. 92 - 5. Record Vote Number: 106.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of H. Con. Res. 121, enrollment corrections on S. 2372 have been made."
+   ],
+   "correction_resolutions": [
+    "115hconres121"
+   ]
+  },
+  {
+   "bill": "115s2511",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 2511 by Unanimous Consent. (consideration: CR S7727)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s2736",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 2736 by Unanimous Consent. (consideration: CR S7865)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s3021",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to S. 3021 by Yea-Nay Vote. 99 - 1. Record Vote Number: 225.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s3661",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3661 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s371",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s440",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S7141)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s534",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 534 by Voice Vote. (consideration: CR S589-591)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s717",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S5669)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s770",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to S. 770 by Unanimous Consent. (text as Senate agree to the House amendment: CR S5561)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s772",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 772 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s782",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to the Senate bill by Unanimous Consent. (consideration: CR S6859)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [
+    "Pursuant to the provisions of S. Con. Res. 28, enrollment corrections on S. 782 have been made."
+   ],
+   "correction_resolutions": [
+    "115sconres28"
+   ]
+  },
+  {
+   "bill": "115s899",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to the Senate bill by Unanimous Consent. (consideration: CR S5869)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "115s943",
+   "congress": 115,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 943 by Voice Vote. (consideration: CR S7887-7888)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1069",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1069 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1130",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1130 by Voice Vote. (consideration: CR S7555-7556)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1342",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1342 by Unanimous Consent. (consideration: CR S7397)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s151",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 151 by Voice Vote.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1678",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1678 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1694",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to S. 1694 by Voice Vote. (consideration: CR S7850)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1822",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S.1822 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1869",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1869 by Unanimous Consent. (consideration: CR S7285)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s1982",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1982 by Unanimous Consent. (consideration: CR S7142)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s212",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 212 by Voice Vote. (consideration: CR S7586)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s2174",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to S. 2174 by Unanimous Consent. (consideration: CR S7828)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s2683",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 2683 by Voice Vote. (consideration: CR S7853)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s3084",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3084 by Unanimous Consent. (consideration: CR S2769)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s3989",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3989 by Unanimous Consent. (consideration: CR S7853)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s461",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 461 by Voice Vote. (consideration: CR S7450)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s483",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S.483 by Voice Vote.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s900",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 900 by Unanimous Consent. (consideration: CR S7431)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s910",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 910 by Voice Vote.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "116s914",
+   "congress": 116,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 914 by Unanimous Consent. (consideration: CR S7556)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s1466",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1466 by Unanimous Consent. (consideration: CR S7302)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s1511",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1511 by Unanimous Consent. (consideration: CR S8054)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s1605",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1605 by Yea-Nay Vote. 88 - 11. Record Vote Number: 499.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s1687",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1687 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s198",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 198 by Unanimous Consent. (consideration: CR S7149)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s3092",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3092 by Unanimous Consent. (consideration: CR S7038)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s3373",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3373, under the order of 8/2/2022, having achieved 60 votes in the affirmative by Yea-Nay Vote. 86 - 11. Record Vote Number: 280.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s3662",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3662 by Unanimous Consent. (consideration: CR S6945)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s3846",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 3846 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s400",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S.400 by Unanimous Consent. (consideration: CR S2054)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s516",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 516 by Unanimous Consent. (consideration: CR S4887)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s610",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 610 by Yea-Nay Vote. 59 - 35. Record Vote Number: 491. (consideration: CR S9081)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "117s658",
+   "congress": 117,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 658 by Unanimous Consent. (consideration: CR S2083)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "118s2051",
+   "congress": 118,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 2051 by Unanimous Consent. (consideration: CR S3999)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "118s2181",
+   "congress": 118,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment and amendment to the title to S. 2181 by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "118s870",
+   "congress": 118,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to S. 870 by Yea-Nay Vote. 88 - 2. Record Vote Number: 200. (consideration: CR S4142)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "118s992",
+   "congress": 118,
+   "split": "sealed",
+   "concurred": "Senate agreed to House amendment by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s1051",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1051 by Unanimous Consent. (CR S6132)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s1071",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 1071 by Yea-Nay Vote. 77 - 20. Record Vote Number: 648.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s240",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 240 by Unanimous Consent. (consideration: CR S5020)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s282",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 282, under the order of 12/19/26, by Unanimous Consent.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s283",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 283 by Unanimous Consent. (consideration: CR S5020)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s432",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 432 by Unanimous Consent. (consideration: CR S6610)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s4631",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 4631 by Unanimous Consent. (consideration: CR S6519)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s4668",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendments to S. 4668 by Yea-Nay Vote. 71 - 27. Record Vote Number: 333.",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
+   "enrollment_corrections": [],
+   "correction_resolutions": []
+  },
+  {
+   "bill": "119s921",
+   "congress": 119,
+   "split": "sealed",
+   "concurred": "Senate agreed to the House amendment to S. 921 by Unanimous Consent. (consideration: CR S6402)",
+   "versions": {
+    "passed": "es",
+    "amendment": "eah",
+    "reported": "rh"
+   },
    "enrollment_corrections": [],
    "correction_resolutions": []
   }
