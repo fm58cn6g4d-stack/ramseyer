@@ -230,3 +230,12 @@ def test_a_table_with_no_words_is_named_only_in_the_comparison_reading():
     bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><text>Lorem.</text><table><tgroup><tbody><row>"
                             "<entry/></row></tbody></tgroup></table></section></legis-body></bill>")
     assert "no text" not in render_root(bill) and "no text" in render_root(bill, containers=True)
+
+
+def test_an_answer_key_exception_holds_only_for_the_difference_decided_on():
+    # H.R. 725 (111th), decided by Espen: pinned to the exact difference, so any change to either side lapses it.
+    g = gate()
+    ex = g.EXCEPTIONS["111hr725"]
+    assert ex["decided"].endswith("by Espen") and len(ex["fingerprint"]) == 64
+    assert g.fingerprint(["Lorem."], ["Ipsum."]) != g.fingerprint(["Lorem."], ["Ipsum!"])
+    assert g.fingerprint(["a", "b"], ["c"]) != g.fingerprint(["a"], ["b", "c"])
