@@ -2061,3 +2061,147 @@ Causes, read after the measurement:
 **Next** (proposed): read the older drafting forms; warn about a contents heading that no longer matches its
 provision; trace H.R. 3081. The 110th to 112th Congresses would then join development, and a fourth round would need
 another sealed set: the 108th and 109th Congresses, if GovInfo has their XML.
+
+## M13, fourth round (2026-12-29, branch claude/m13-round4)
+
+Plan and gate: `docs/07-comparative-print.md`, "Fourth round" (Espen asked for the round on Dec 29, 2026).
+Development is every House bill where the House agreed to the Senate amendment, 110th to 119th Congresses. The
+sealed set is the mirror case: Senate bills the House amended, where the Senate agreed to the House amendment, 110th
+to 119th. Its answer key is the Senate-passed bill (`es`) plus the House amendment (`eah`) = the enrolled bill.
+
+**What was fixed or added** (from the third round's sealed failures, read after that measurement):
+
+- **Page-and-line instructions are rewritten into one standard wording, then read.** The rewriting handles commas
+  left out or added, "thru", "lines 17–19", "between lines 16 and 17", "strike «x» insert", and inserted words left
+  unquoted after "insert:" or held in a block of bare text.
+  - New anchors: a mark named in words ("after the semicolon", "before the period"), "through the end period", "and
+    insert a period".
+  - New forms:
+    - whole lines replaced by words (quoted, unquoted or in a continuation block);
+    - words struck from inside one provision through whole provisions after it (H.R. 2056, 112th);
+    - "strike section N and all that follows";
+    - "In section N, strike «x» and insert «y»";
+    - a title struck with its table-of-contents entries (H.R. 6523, 111th).
+  - Words may run on past the line named (H.R. 5715, 110th). A printed "(B)(i)" matches the bill's "(B)" and "(i)".
+  - Apostrophes match straight or curly, and quotation marks the bill carries as markup may be absent.
+- **Words are replaced across inline markup within one provision**, all or nothing (H.R. 2944, 112th). "Each place
+  it appears" checks every place before it changes any; before, it could stop half done.
+- **Contents headings** (H.R. 3606 and H.R. 674, 112th): the warnings already named those lines. The gate's rule was
+  too narrow, and now also accepts an enrolled line that a warning names. Both bills are flagged, not false cleans.
+  No new warning was needed. The plan had expected one.
+- **H.R. 3081 (111th), traced:** its short title is in an `<appropriations-small>` container, which the renderer
+  left out. Bill comparison and the amendment report now render the headings and words of containers that are not
+  provisions (in the body or inside a section), and lists inside provisions.
+  - The first version of this change also changed the parser's reading. On the M4 gate, coverage fell from 0.9032 to
+    0.8987, because law 119-74's account headings ran into its instructions. M8's golden render of 119-74 also
+    changed.
+  - So it is now an option used only by comparison. The parser's reading was checked byte for byte against the old
+    renderer on 696 files, the 20 corpus laws among them: it is unchanged, and M4 to M12 do not move.
+  - H.R. 3081 and H.J. Res. 76 (113th) now match.
+- **H.R. 725 (111th), traced:** the enrolled bill departs from what both chambers passed (evidence in
+  `records/verify-first.md`). It stays a false clean. Excusing it would be a hand-made exception to the answer key,
+  which is Espen's decision, like an M6 editorial label.
+- **Instructions with no text:** an empty instruction followed by a list numbered (1) is EMPTY (nothing to do, H.R.
+  5350, 110th). Any other stays NOT_READ, "the instruction has no text".
+- **Grading:**
+  - A slip in the House's own text, which no instruction touched, corrected at enrollment counts as explained ("Not
+    later the 180 days", H.R. 3606; "House of Representative", H.R. 6523). It must be one line, one place, at most
+    three letters each way, with no digits.
+  - So does a table with no words that the enrolled bill leaves out (H.R. 6523).
+  - Unexplained passages are always listed in the report, not only the first six.
+- **Each gate report names its commit**, and says when the tree had uncommitted changes (the reviewer's note on PR
+  #42).
+- **Speed:** page windows are aligned near the page named, and text pieces are found by bisection (checked to give
+  the same piece as the old scan). Before, the largest 110th to 112th bills took minutes per instruction.
+- **Builder:** dev and sealed modes. GovInfo answers a missing file with its "Page Not Found" page. That page is no
+  longer kept as if it were the bill. Such bills are listed as "GovInfo has no XML".
+
+**Gate, development** (300 bills: 31 from the 110th, 50 from the 111th, 37 from the 112th, 23 from the 113th, 41
+from the 114th, 49 from the 115th, 26 from the 116th, 20 from the 117th, 7 from the 118th, 16 from the 119th; 27
+more left out because GovInfo has no XML for one of their versions). Full run with the effect comparison, at commit
+afa3214 (after the review fixes), nothing uncommitted; the run at 550fbce, before them, gave the same figures.
+**FAIL** on one check.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill, nothing lost | 300 of 300 |
+| Enrolled text reproduced (>= 90%) | 244 match + 1 match after correction + 33 enrollment changes = 278 of 300 (93%); 1 of the enrollment changes rests on the slip rule (H.R. 6523, 111th) |
+| No false clean | **1: H.R. 725 (111th)**; flagged 5 (H.R. 3606 and H.R. 674, 112th; H.R. 1281, 113th; H.R. 589, 115th; H.R. 5334, 119th) |
+| Every instruction not applied has a reason | 0 without |
+| Effect comparison complete | 300 of 300 pairs, 35,237 instructions |
+| `compare`, `amend` and the app's Compare view | all write their reports |
+
+None of the 182 bills of the third round's development set got worse. H.J. Res. 76 (113th) is now reproduced.
+
+Not reproduced on development (17, besides H.R. 725 and the five flagged), all with reasons:
+
+- **Instructions not read:**
+  - 110th: H.R. 1195 (an instruction with no text).
+  - 111th: H.R. 4872 (a redesignation), H.R. 6198 (words and provisions in place of lines), H.R. 714 (words struck
+    and provisions inserted, end not stated).
+  - 114th: H.R. 3116 and 115th: H.R. 2606 and H.R. 366 ("a form not carried out").
+  - 117th: H.R. 2497 and 119th: H.R. 7148, as before.
+- **AMBIGUOUS or NOT_FOUND:**
+  - 110th: H.R. 2963 (the amendment quotes "Service," where the bill has "Service."), H.R. 5350, H.R. 5938.
+  - 111th: H.R. 1061 (struck lines that include headings), H.R. 4573 ("relief" occurs twice).
+  - 112th: H.R. 2867 (a line not in the print).
+  - 114th: H.R. 208, as before.
+
+**Sealed set** (Senate bills the House amended, 110th to 119th; built after the fixes were committed, at 550fbce;
+measured once with `m13_gate.py --sealed` at ed4505b, its cases not read before; uncommitted at that run: this
+record only): **FAIL** on one check.
+
+- **The set:** 118 bills: 8 each from the 110th, 111th and 112th, 6 from the 113th, 17 from the 114th, 26 from the
+  115th, 19 from the 116th, 13 from the 117th, 4 from the 118th, 9 from the 119th. Another 10 were left out because
+  GovInfo has no XML for one of their versions; they are listed in the manifest.
+
+| Check | Measured |
+| --- | --- |
+| Bill to bill, nothing lost | 118 of 118 |
+| Enrolled text reproduced (>= 90%) | 103 match + 6 enrollment changes = 109 of 118 (92%) |
+| No false clean | **2: S.J. Res. 22 (112th), S. 782 (115th)**; flagged 0 |
+| Every instruction not applied has a reason | 0 without |
+| Effect comparison complete | 118 of 118 pairs, 12,780 instructions |
+| `compare`, `amend` and the app's Compare view | all write their reports |
+| Instruction statuses | 111 APPLIED, 48 NOT_READ, 1 TITLE |
+
+Causes, read after the measurement:
+
+- **The false cleans:**
+  - **S. 782 (115th):** the enrolled text carries S. Con. Res. 28, a correction resolution with two changes. One was
+    not carried out: the words it strikes ("42 U.S.C. 17601 et seq.") sit inside a citation's markup in the bill.
+    This round's markup-crossing replacement is not yet used for correction resolutions. The gate counts a bill
+    whose record shows a correction it could not carry out as a false clean, by design.
+  - **S.J. Res. 22 (112th):** the enrolled resolution has an extra unnumbered section holding only "That", the end of
+    the resolving formula. Neither the Senate's text nor the House amendment has it, so it was added at enrollment.
+- **Not reproduced, with reasons (7):**
+  - S. 612 (114th), S. 139 (115th), S. 1071 (119th): the House's "Strike out all after the enacting clause and
+    insert:" and its text are read as two instructions (the instruction with no matter, and a block with no
+    instruction), so neither is carried out.
+  - S. 896 (111th) and S. 4668 (119th): the House's page-and-line wordings ("Page 2, line 2, strike ...", "Strike
+    page 72, line 9 through page 86, line 2, and insert") are not read. The reader knows the Senate's "On page ...".
+  - S. 1083 (115th): words changed in a Code section "as proposed to be added by section 1(2) of the Senate
+    engrossed bill".
+  - S. 1130 (116th): "Strike all after section 1 and insert the following".
+
+What this set measured that development did not: amendments drafted by the House. 103 of the 118 bills match
+exactly. None of the House's page-and-line wordings was read.
+
+**Review of PR #43** (changes requested, then fixed):
+
+- The instruction rewriting changed the words an instruction inserts when they were unquoted ("2019-2020" became
+  "2019 through 2020"). Those words are now cut from the instruction as written, before it is rewritten.
+- The slip rule excused a removed "not", "or" changed to "and" and "No" changed to "Any". It now compares the lines
+  with their spacing: the same words but one, changed by at most three letters at the end of that word, never a word
+  such as "not", "or", "no", "any" or "shall". A changed beginning ("ineligible" to "eligible", "increase" to
+  "decrease", "includes" to "excludes", found at the second review) is never a slip. The bills resting on the rule
+  are counted apart in the gate's summary. Rerun at 9e69851 without the effect comparison: the same figures.
+- The "no text" table marker now appears in the comparison reading only, so the parser's reading is truly unchanged
+  (checked again byte for byte, 997 files).
+- The sealed result above stands as measured once, before these fixes, and was not measured again.
+
+**Next** (proposed): read the House's page-and-line wordings; pair "strike out all after the enacting clause" with
+its block when they are separate; carry out correction resolutions across markup. Espen to decide whether H.R. 725
+(111th) may be counted as an answer-key exception, and on what evidence. A fifth round would need another sealed
+set; none is left in the 110th to 119th Congresses with XML, so it would be the 120th Congress as it comes, or a
+different kind of case (conference reports).

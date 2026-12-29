@@ -1,16 +1,19 @@
-"""M13 answer-key set: House bills the Senate amended (`eas`) that were enrolled (`enr`) with no House amendment to
-the Senate amendment (`eah`) published, and whose congress.gov action record shows the House agreeing to the Senate
-amendment (no conference, no further amendment). Lists them from GovInfo, downloads the House-passed
-(`eh`), `eas` and `enr` XML (and the `eh` PDF, for page-and-line amendments) under var/m13/, and writes the manifest
-tests/oracle/m13_set.json: development = 113th to 119th Congresses (the first round's held-out Congresses joined
-development in the second round, the second round's sealed 113th and 114th in the third).
+"""M13 answer-key sets (docs/07, "Fourth round").
 
-When the Senate amendment replaces "the matter proposed to be inserted" by a committee amendment, the Senate-reported
-bill (`rs`) is downloaded too: it shows what that matter was.
+Development: House bills the Senate amended (`eas`) that were enrolled (`enr`) with no House amendment to the Senate
+amendment (`eah`) published, and whose congress.gov action record shows the House agreeing to the Senate amendment
+(no conference, no further amendment), 110th to 119th Congresses (the third round's sealed 110th to 112th joined
+development in the fourth). Lists them from GovInfo, downloads the House-passed (`eh`), `eas` and `enr` XML (and the
+`eh` PDF, for page-and-line amendments) under var/m13/, and writes tests/oracle/m13_set.json.
 
-With --sealed, builds the third round's sealed set instead, the 110th to 112th Congresses, into
-tests/oracle/m13_sealed.json. Build it only once the round's fixes are committed, and measure it once with
-`m13_gate.py --sealed`, without reading its cases first.
+With --sealed, the fourth round's sealed set, the mirror case: Senate bills the House amended (`eah`), enrolled with
+no Senate amendment to the House amendment (`eas`) published, where the record shows the Senate agreeing to the House
+amendment, 110th to 119th: Senate-passed (`es`) + `eah` = `enr`, into tests/oracle/m13_sealed.json. Build it only
+once the round's fixes are committed, and measure it once with `m13_gate.py --sealed`, without reading its cases
+first. (The 108th and 109th have no bill XML on GovInfo: records/verify-first.md.)
+
+When the amendment replaces "the matter proposed to be inserted" by a committee amendment, the bill as reported in
+the amending chamber (`rs`, or `rh` for a Senate bill) is downloaded too: it shows what that matter was.
 
 Needs API_DATA_GOV_KEY (in .env or the environment)."""
 from __future__ import annotations
@@ -29,9 +32,17 @@ from lxml import etree
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 VAR = ROOT / "var" / "m13"
-DEV = {c: "dev" for c in ("113", "114", "115", "116", "117", "118", "119")}
-SEALED = {c: "sealed" for c in ("110", "111", "112")}
-CONGRESSES = DEV
+ALL = ("110", "111", "112", "113", "114", "115", "116", "117", "118", "119")
+# Each set: the kinds of bill, the version passed by the first chamber, the other chamber's amendment, the version
+# that would show the first chamber amending that amendment back (excluded), and the amending chamber's reported bill.
+MODES = {
+    "dev": {"kinds": "hr|hjres", "passed": "eh", "amendment": "eas", "back": "eah", "reported": "rs",
+            "out": "m13_set.json"},
+    "sealed": {"kinds": "s|sjres", "passed": "es", "amendment": "eah", "back": "eas", "reported": "rh",
+               "out": "m13_sealed.json"},
+}
+CONGRESSES = {c: "dev" for c in ALL}
+KINDS = MODES["dev"]["kinds"]
 
 
 def key() -> str:
@@ -52,7 +63,7 @@ def versions(ver: str, k: str) -> set[str]:
              f"&pageSize=1000&billVersion={ver}&api_key={k}")
         d = json.load(urllib.request.urlopen(u, timeout=120))
         for p in d["packages"]:
-            m = re.match(r"BILLS-(\d+)(hr|hjres)(\d+)" + ver + "$", p["packageId"])
+            m = re.match(rf"BILLS-(\d+)({KINDS})(\d+)" + ver + "$", p["packageId"])
             if m and m.group(1) in CONGRESSES:
                 out.add(m.group(1) + m.group(2) + m.group(3))
         nxt = d.get("nextPage")
@@ -69,12 +80,17 @@ def fetch(bill: str, ver: str, ext: str = "xml") -> Path:
         u = f"https://www.govinfo.gov/content/pkg/BILLS-{bill}{ver}/{ext}/BILLS-{bill}{ver}.{ext}"
         for attempt in range(4):
             try:
-                p.write_bytes(urllib.request.urlopen(u, timeout=120).read())
+                data = urllib.request.urlopen(u, timeout=120).read()
                 break
             except Exception:
                 if attempt == 3:
                     raise
                 time.sleep(5 * (attempt + 1))
+        if data.lstrip()[:15].lower().startswith((b"<!doctype html", b"<html")):
+            # GovInfo answers a missing file with its "Page Not Found" page, not an error code (some 110th-111th
+            # Senate amendments have no XML). Never kept as if it were the bill.
+            raise FileNotFoundError(f"GovInfo has no {ext.upper()} for {bill}{ver}")
+        p.write_bytes(data)
         time.sleep(0.3)
     return p
 
@@ -121,21 +137,40 @@ def concurrence(texts: list[str]) -> str | None:
             return t
     return None
 
-SINCE = "2013-01-01T00:00:00Z"
+def senate_concurrence(texts: list[str]) -> str | None:
+    """The mirror of `concurrence`: the Senate action agreeing to the House amendment as it stands, or None. The
+    record words it "Senate agreed to House amendment(s)" (with "and title amendment" at times) or "Senate concurred
+    in the House amendment"; "concurred ... with an amendment", "disagreed to House amendments" and a conference are
+    excluded (checked on 109th-Congress Senate bills, outside every set: records/verify-first.md)."""
+    if any("conference report" in t.lower() for t in texts):
+        return None
+    for t in texts:                                 # newest first
+        if re.search(r"\bSenate disagreed to (?:the )?House amendment", t) or "House receded from its amendment" in t:
+            return None
+        m = re.search(r"\bSenate (?:agreed to|concurred (?:in|to)) (?:the )?House amendments?\b(?P<rest>.{0,80})", t)
+        if m and not re.match(r"\s*(?:to the Senate amendment|with an amendment)", m.group("rest")) \
+                and "with an amendment" not in m.group("rest"):
+            return t
+    return None
+
+
+SINCE = "2007-01-01T00:00:00Z"
 
 
 def main() -> None:
-    global CONGRESSES, SINCE
+    global CONGRESSES, KINDS
     sealed = "--sealed" in sys.argv[1:]
-    if sealed:
-        CONGRESSES, SINCE = SEALED, "2007-01-01T00:00:00Z"
+    mode = MODES["sealed" if sealed else "dev"]
+    CONGRESSES, KINDS = {c: "sealed" if sealed else "dev" for c in ALL}, mode["kinds"]
+    passed, amend, back, reported = mode["passed"], mode["amendment"], mode["back"], mode["reported"]
+    agreed = senate_concurrence if sealed else concurrence
     k = key()
-    eas, enr, eah = versions("eas", k), versions("enr", k), versions("eah", k)
-    bills = sorted(eas & enr - eah)
+    am, enr, bk = versions(amend, k), versions("enr", k), versions(back, k)
+    bills = sorted(am & enr - bk)
     rows, missing, not_concurred = [], [], []
     for b in bills:
         texts = actions(b, k)
-        how = concurrence(texts)
+        how = agreed(texts)
         # A concurrent resolution correcting the enrollment changes the enrolled text after both chambers passed it.
         corrections = [t[:200] for t in texts if "enroll" in t.lower() and ("correct" in t.lower()
                                                                              or "con. res" in t.lower())]
@@ -143,7 +178,7 @@ def main() -> None:
             not_concurred.append(b)
             continue
         try:
-            for v in ("eh", "eas", "enr"):
+            for v in (passed, amend, "enr"):
                 p = fetch(b, v)
                 try:
                     etree.parse(str(p))
@@ -152,16 +187,16 @@ def main() -> None:
                     p = fetch(b, v)
                     etree.parse(str(p))
             from ramseyer.billcompare.amend import needs_print, steps
-            eas_root = etree.parse(str(VAR / "xml" / f"{b}eas.xml")).getroot()
-            if needs_print(eas_root):
-                fetch(b, "eh", "pdf")              # page and line numbers are only in the print
-            if any(re.search(r"In lieu of the matter proposed to be inserted", s.form) for s in steps(eas_root)):
+            am_root = etree.parse(str(VAR / "xml" / f"{b}{amend}.xml")).getroot()
+            if needs_print(am_root):
+                fetch(b, passed, "pdf")            # page and line numbers are only in the print
+            if any(re.search(r"In lieu of (?:the )?matter proposed to be inserted", s.form) for s in steps(am_root)):
                 try:
-                    ok = etree.parse(str(fetch(b, "rs"))).getroot().tag == "bill"
+                    ok = etree.parse(str(fetch(b, reported))).getroot().tag == "bill"
                 except Exception:
                     ok = False
                 if not ok:                         # not published, or an error page: the step stays NOT_READ
-                    (VAR / "xml" / f"{b}rs.xml").unlink(missing_ok=True)
+                    (VAR / "xml" / f"{b}{reported}.xml").unlink(missing_ok=True)
         except Exception as e:
             missing.append({"bill": b, "reason": f"{type(e).__name__}: {e}"})
             continue
@@ -183,12 +218,14 @@ def main() -> None:
                 if dst.exists() and cr not in resolutions:
                     resolutions.append(cr)
         rows.append({"bill": b, "congress": int(b[:3]), "split": CONGRESSES[b[:3]], "concurred": how[:200],
+                     "versions": {"passed": passed, "amendment": amend, "reported": reported},
                      "enrollment_corrections": corrections, "correction_resolutions": resolutions})
-    out = {"source": "GovInfo BILLS collection: eas and enr published, no eah", "built": time.strftime("%Y-%m-%d"),
+    out = {"source": f"GovInfo BILLS collection: {amend} and enr published, no {back}",
+           "built": time.strftime("%Y-%m-%d"),
            "counts": {s: sum(r["split"] == s for r in rows) for s in sorted(set(CONGRESSES.values()))},
-           "excluded_amended_back": len(eas & enr & eah),
+           "excluded_amended_back": len(am & enr & bk),
            "excluded_no_concurrence_action": not_concurred, "not_downloaded": missing, "bills": rows}
-    (ROOT / "tests" / "oracle" / ("m13_sealed.json" if sealed else "m13_set.json")).write_text(json.dumps(out, indent=1) + "\n")
+    (ROOT / "tests" / "oracle" / mode["out"]).write_text(json.dumps(out, indent=1) + "\n")
     print(out["counts"], "amended back (excluded):", out["excluded_amended_back"], "no concurrence action:",
           len(not_concurred), "not downloaded:", len(missing))
 
