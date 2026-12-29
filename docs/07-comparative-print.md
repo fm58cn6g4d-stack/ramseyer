@@ -203,8 +203,8 @@ stay as they are.
   left out. Bill comparison and the amendment report now render the headings and words of such containers (and
   lists inside provisions). The parser's reading is unchanged, checked byte for byte on 696 files, so M4 to M12 do
   not move. H.R. 725 (111th) was traced: the enrolled bill departs from what both chambers passed (evidence in
-  `records/verify-first.md`). It stays counted as a false clean. Excusing it would be a hand-made exception to the
-  answer key, which is Espen's decision, like an M6 editorial label.
+  `records/verify-first.md`). Espen decided (2026-12-29) to count it as an answer-key exception: not reproduced,
+  not a false clean, pinned to the exact difference (`tests/oracle/m13_exceptions.json`).
 - An instruction with no text before a list numbered (1) is EMPTY: nothing to do. Any other empty instruction stays
   NOT_READ ("the instruction has no text").
 - Two grading rules were added. A slip in the House's own text, which no instruction touched, corrected at

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import json
 import re
 import sys
@@ -42,6 +43,14 @@ from ramseyer.parse.xmltext import TABLE_OMITTED, render, render_root  # noqa: E
 VAR = ROOT / "var" / "m13"
 MANIFEST_CORRECTIONS: dict[str, list[str]] = {}
 MANIFEST_RESOLUTIONS: dict[str, list[str]] = {}
+# Answer-key exceptions Espen decided (tests/oracle/m13_exceptions.json): bills whose enrolled text departs from what
+# both chambers passed. Each is pinned to the exact difference, so it lapses when either side changes.
+EXCEPTIONS: dict[str, dict] = json.loads((ROOT / "tests" / "oracle" / "m13_exceptions.json").read_text())["bills"]
+
+
+def fingerprint(want: list[str], got: list[str]) -> str:
+    """The difference between the enrolled text and ours, as one hash of both squashed readings."""
+    return hashlib.sha256(("\n".join(want) + "\0" + "\n".join(got)).encode()).hexdigest()
 
 
 def squash(text: str) -> list[str]:
@@ -203,6 +212,14 @@ def grade(bill: str) -> dict:
     # A bill whose record shows an enrollment correction is not reproduced, and is listed with the false cleans
     # (it counts against check 3 too): what the resolution changed is not checked (review of #40).
     row["false_clean"] = res.all_applied and row["result"].startswith("differs")
+    ex = EXCEPTIONS.get(bill)
+    if ex and row["result"].startswith("differs"):
+        # Not reproduced, and not counted as reproduced; not a false clean either, by Espen's decision, while the
+        # difference is the one decided on. A changed difference is a false clean again, with a note.
+        if ex["fingerprint"] == fingerprint(want, got):
+            row["result"], row["false_clean"] = "answer-key exception", False
+        else:
+            row["exception_lapsed"] = True
     # Check 1 on the same pair: the comparison House-passed -> enrolled loses nothing.
     cmp = compare(eh_text, enr_text)
     olds = sorted(r.old.index for r in cmp.rows if r.old)
@@ -295,7 +312,9 @@ def main() -> None:
     enrol = sum(r["result"] == "enrollment change" for r in rows)
     slips = [r["bill"] for r in rows if r.get("slip")]
     flagged = [r["bill"] for r in rows if r["result"] == "flagged"]
-    fc = [r["bill"] for r in rows if r["false_clean"]]
+    fc = [r["bill"] + (" (its answer-key exception lapsed: the difference changed)" if r.get("exception_lapsed") else "")
+          for r in rows if r["false_clean"]]
+    excepted = [r["bill"] for r in rows if r["result"] == "answer-key exception"]
     lossless = sum(r["lossless"] for r in rows)
     unexplained = sum(len(r["unexplained"]) for r in rows)
     status: dict[str, int] = {}
@@ -313,7 +332,9 @@ def main() -> None:
          + (f" ({', '.join(slips)})" if slips else "")),
         ("no false clean (a difference a conforming-change warning names is flagged, not a false clean)", not fc,
          f"{len(fc)}" + (f": {', '.join(fc)}" if fc else "") + f"; flagged {len(flagged)}"
-         + (f": {', '.join(flagged)}" if flagged else "")),
+         + (f": {', '.join(flagged)}" if flagged else "")
+         + (f"; answer-key exception {len(excepted)} (not counted as reproduced): {', '.join(excepted)}"
+            if excepted else "")),
         ("every instruction not applied has a reason", unexplained == 0, f"{unexplained} without"),
         ("effect comparison: every instruction of both versions appears once", effect_ok, effect_msg),
         ("ramseyer compare, ramseyer amend and the app's Compare view write their reports", tools_ok, tools_msg),

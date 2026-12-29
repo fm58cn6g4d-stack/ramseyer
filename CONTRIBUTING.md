@@ -43,12 +43,12 @@ file wins for each path.
 
 | Tier | Paths | Who merges |
 | --- | --- | --- |
-| 3 | `.github/`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `tests/oracle/labels.json` | Espen only: they add the label `espen-approved` |
+| 3 | `.github/`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `tests/oracle/labels.json`, `tests/oracle/m13_exceptions.json` | Espen only: they add the label `espen-approved` |
 | 2 | `tests/oracle/` (manifests and baselines), `ramseyer.toml`, `pyproject.toml`, `docs/`, anything not listed | The gate, after checks and review; Espen is notified |
 | 1 | `src/`, `scripts/`, `tests/`, `redteam/`, `records/`, `README.md` | The gate, after checks and review |
 
-The hand labels in `tests/oracle/labels.json` are tier 3 because each one excuses a mismatch from
-the false-clean rate.
+The hand labels in `tests/oracle/labels.json` and the answer-key exceptions in
+`tests/oracle/m13_exceptions.json` are tier 3 because each one excuses a mismatch from the false-clean rate.
 
 ## Labels
 

@@ -22,6 +22,7 @@
     {"pattern": "AGENTS.md", "tier": 3, "why": "agent entry rules"},
     {"pattern": "CONTRIBUTING.md", "tier": 3, "why": "the plain-language merge rules"},
     {"pattern": "tests/oracle/labels.json", "tier": 3, "why": "hand labels that excuse a mismatch from the false-clean rate"},
+    {"pattern": "tests/oracle/m13_exceptions.json", "tier": 3, "why": "answer-key exceptions that excuse a mismatch from the false-clean rate"},
     {"pattern": "tests/oracle/*", "tier": 2, "why": "test-set manifests and measured baselines"},
     {"pattern": "ramseyer.toml", "tier": 2, "why": "release pin and sources"},
     {"pattern": "pyproject.toml", "tier": 2, "why": "dependencies"},

@@ -1,0 +1,10 @@
+{
+ "about": "Answer-key exceptions for the M13 gate, each decided by Espen. A bill listed here is not counted as reproduced; it is not a false clean while its difference has this fingerprint (scripts/m13_gate.py, fingerprint()). Evidence is in records/verify-first.md.",
+ "bills": {
+  "111hr725": {
+   "decided": "2026-12-29, by Espen",
+   "reason": "The enrolled bill (Pub. L. 111-211) departs from what both chambers passed: the Senate amendment adds a division B numbered by title, the House agreed with no further amendment and no correction resolution, and the enrolled bill is in two titles instead.",
+   "fingerprint": "02a497c4025f8c65785c5694624725e07303a4fe1675486081457c7d6740ef2c"
+  }
+ }
+}

@@ -2201,7 +2201,29 @@ exactly. None of the House's page-and-line wordings was read.
 - The sealed result above stands as measured once, before these fixes, and was not measured again.
 
 **Next** (proposed): read the House's page-and-line wordings; pair "strike out all after the enacting clause" with
-its block when they are separate; carry out correction resolutions across markup. Espen to decide whether H.R. 725
-(111th) may be counted as an answer-key exception, and on what evidence. A fifth round would need another sealed
+its block when they are separate; carry out correction resolutions across markup. A fifth round would need another sealed
 set; none is left in the 110th to 119th Congresses with XML, so it would be the 120th Congress as it comes, or a
 different kind of case (conference reports).
+
+## M13, answer-key exception for H.R. 725 (111th)
+
+Espen decided on 2026-12-29 that H.R. 725 (111th) counts as an answer-key exception. Its enrolled bill (Pub. L.
+111-211) departs from what both chambers passed: evidence in `records/verify-first.md`, fourth round.
+
+- The exception is in `tests/oracle/m13_exceptions.json`, with the decision, the reason and a fingerprint: a hash of
+  the enrolled reading and ours. It holds only while the difference is the one decided on. If either side changes,
+  the bill is a false clean again, marked "its answer-key exception lapsed".
+- An excepted bill is not counted as reproduced: the 90% figure does not move. It only leaves the false-clean list.
+- The sealed set's result stands as measured once; it had no excepted bill.
+
+Development gate, full run with the effect comparison, at commit 6bfba79 (uncommitted at that run: this record and
+docs/07 only). **PASS** on all six checks.
+
+| Check | Measured |
+| --- | --- |
+| Every pair compares with nothing lost | 300 of 300 |
+| Enrolled text reproduced (>= 90%) | 278 of 300 (93%), unchanged; 1 rests on the slip rule (H.R. 6523, 111th) |
+| No false clean | 0; flagged 5; answer-key exception 1 (H.R. 725, 111th), not counted as reproduced |
+| Every instruction not applied has a reason | 0 without |
+| Effect comparison | 300 of 300 pairs, 35,237 instructions |
+| Tools write their reports | ok |

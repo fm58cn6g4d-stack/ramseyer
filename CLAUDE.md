@@ -16,8 +16,8 @@ In short:
   diff at the PR head and comments `Agent-Review: approve` (or `changes-requested`),
   `Reviewed-Head: <sha>` and `Reviewer: claude-code <its session id>`.
 - The gate merges tier 1 and 2 PRs after checks and review. Tier 3 (`.github/`, `CLAUDE.md`,
-  `AGENTS.md`, `CONTRIBUTING.md`, `tests/oracle/labels.json`) is merged only by Espen. Never add
-  `espen-approved`, `espen-override` or enable auto-merge on a tier 3 PR.
+  `AGENTS.md`, `CONTRIBUTING.md`, `tests/oracle/labels.json`, `tests/oracle/m13_exceptions.json`) is merged only
+  by Espen. Never add `espen-approved`, `espen-override` or enable auto-merge on a tier 3 PR.
 - When active, check your own PRs' feedback and any review requests left for you.
 - Never communicate with other people on Espen's behalf.
 
