@@ -2119,12 +2119,13 @@ to 119th. Its answer key is the Senate-passed bill (`es`) plus the House amendme
 **Gate, development** (300 bills: 31 from the 110th, 50 from the 111th, 37 from the 112th, 23 from the 113th, 41
 from the 114th, 49 from the 115th, 26 from the 116th, 20 from the 117th, 7 from the 118th, 16 from the 119th; 27
 more left out because GovInfo has no XML for one of their versions). Full run with the effect comparison, at commit
-550fbce. Uncommitted at that run: the docs and the newly built sealed manifest, no code. **FAIL** on one check.
+afa3214 (after the review fixes), nothing uncommitted; the run at 550fbce, before them, gave the same figures.
+**FAIL** on one check.
 
 | Check | Measured |
 | --- | --- |
 | Bill to bill, nothing lost | 300 of 300 |
-| Enrolled text reproduced (>= 90%) | 244 match + 1 match after correction + 33 enrollment changes = 278 of 300 (93%) |
+| Enrolled text reproduced (>= 90%) | 244 match + 1 match after correction + 33 enrollment changes = 278 of 300 (93%); 1 of the enrollment changes rests on the slip rule (H.R. 6523, 111th) |
 | No false clean | **1: H.R. 725 (111th)**; flagged 5 (H.R. 3606 and H.R. 674, 112th; H.R. 1281, 113th; H.R. 589, 115th; H.R. 5334, 119th) |
 | Every instruction not applied has a reason | 0 without |
 | Effect comparison complete | 300 of 300 pairs, 35,237 instructions |
@@ -2185,6 +2186,17 @@ Causes, read after the measurement:
 
 What this set measured that development did not: amendments drafted by the House. 103 of the 118 bills match
 exactly. None of the House's page-and-line wordings was read.
+
+**Review of PR #43** (changes requested, then fixed):
+
+- The instruction rewriting changed the words an instruction inserts when they were unquoted ("2019-2020" became
+  "2019 through 2020"). Those words are now cut from the instruction as written, before it is rewritten.
+- The slip rule excused a removed "not", "or" changed to "and" and "No" changed to "Any". It now compares the lines
+  with their spacing: the same words but one, changed by at most three letters, never a word such as "not", "or",
+  "no", "any" or "shall". The bills resting on the rule are counted apart in the gate's summary.
+- The "no text" table marker now appears in the comparison reading only, so the parser's reading is truly unchanged
+  (checked again byte for byte, 997 files).
+- The sealed result above stands as measured once, before these fixes, and was not measured again.
 
 **Next** (proposed): read the House's page-and-line wordings; pair "strike out all after the enacting clause" with
 its block when they are separate; carry out correction resolutions across markup. Espen to decide whether H.R. 725
