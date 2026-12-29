@@ -73,20 +73,35 @@ def block_lines(eas_root) -> set[str]:
     return out
 
 
-def typo_fix(e_side, o_side, house, senate) -> bool:
+# Words whose change, added or removed, changes what a provision does: never a slip (review of #43).
+MEANING = {"not", "no", "nor", "or", "and", "any", "all", "may", "shall", "each", "non", "none", "must", "only",
+           "except", "unless", "without", "with", "before", "after", "more", "less", "least"}
+
+
+def typo_fix(e_side, o_side, house, senate, spaced=None) -> bool:
     """One line each side; ours is a line of the House-passed bill as it stands, and not one the amendment inserts;
-    the enrolled line differs from it at one place by at most three letters each way (lines are compared with
-    spacing removed, so this is a slip within a word, not a word changed for another)."""
+    the enrolled line has the same words but one, which differs from ours by at most three letters at one place, with
+    no digits ("the 180" -> "than 180", "Representative" -> "Representatives"). The lines are compared with their
+    spacing (`spaced` maps a squashed line to the line as rendered), so a word added or removed is never a slip, nor
+    is a change to a word in MEANING (review of #43: "shall not approve" -> "shall approve", "or" -> "and")."""
     if len(e_side) != 1 or len(o_side) != 1 or o_side[0] not in house or o_side[0] in senate or e_side[0] in house:
         return False
-    ops = [o for o in difflib.SequenceMatcher(None, o_side[0], e_side[0], autojunk=False).get_opcodes()
-           if o[0] != "equal"]
+    spaced = spaced or {}
+    ow, ew = spaced.get(o_side[0], o_side[0]).split(), spaced.get(e_side[0], e_side[0]).split()
+    if len(ow) != len(ew):
+        return False
+    diff = [(a, b) for a, b in zip(ow, ew) if a != b]
+    if len(diff) != 1:
+        return False
+    a, b = diff[0]
+    if {re.sub(r"\W", "", a).lower(), re.sub(r"\W", "", b).lower()} & MEANING:
+        return False
+    ops = [o for o in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if o[0] != "equal"]
     if len(ops) != 1:
         return False
     _, i1, i2, j1, j2 = ops[0]
-    a, b = o_side[0][i1:i2], e_side[0][j1:j2]
     # Letters only: a changed number, date or amount is never a slip.
-    return i2 - i1 <= 3 and j2 - j1 <= 3 and not re.search(r"[0-9]", a + b) and (i2 > i1 or j2 > j1)
+    return i2 - i1 <= 3 and j2 - j1 <= 3 and not re.search(r"[0-9]", a[i1:i2] + b[j1:j2]) and (i2 > i1 or j2 > j1)
 
 
 DEV_VERSIONS = {"passed": "eh", "amendment": "eas", "reported": "rs"}
@@ -114,6 +129,7 @@ def grade(bill: str) -> dict:
     eh_text, enr_text = render(eh_p, containers=True), render(enr_p, containers=True)
     ours = render_root(res.root, containers=True)
     got, want = squash(ours), squash(enr_text)
+    spaced = {re.sub(r"\s+", "", ln): " ".join(ln.split()) for ln in (ours + enr_text).splitlines() if ln.strip()}
     row = {"bill": bill, "steps": [s.as_dict() for s in res.steps], "corrections": fixes,
            "all_applied": res.all_applied,
            "warnings": [w["message"] for w in res.warnings],
@@ -124,7 +140,7 @@ def grade(bill: str) -> dict:
     else:
         senate = block_lines(eas)
         house = set(squash(eh_text))
-        hunks, explained, flagged = [], True, False
+        hunks, explained, flagged, slip = [], True, False, False
         warned = [letters([x]) for w in res.warnings for x in w["lines"]]
         corrected = MANIFEST_CORRECTIONS.get(bill) or []
         for t, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
@@ -145,11 +161,12 @@ def grade(bill: str) -> dict:
                 # enrolled bill departs from what the House agreed to (H.R. 3237, 117th). Both sides must have
                 # text: a pure insertion or deletion is not explained this way (review of #40).
                 why = "the Senate's text, enrolled otherwise"
-            elif typo_fix(e_side, o_side, house, senate):
+            elif typo_fix(e_side, o_side, house, senate, spaced):
                 # Ours is the House's own line, which no instruction touched, and the enrolled line differs from it
                 # by a few letters at one place: the clerk corrected a slip in the House's text ("Not later the 180
                 # days", H.R. 3606, 112th; "House of Representative", H.R. 6523, 111th). One line, one place.
                 why = "a slip in the House's text corrected at enrollment"
+                slip = True
             elif o_side and all(letters([x]) in warned for x in o_side) and all(
                     letters([e]) in warned or
                     any(re.sub(r"[0-9]", "", letters([e])) == re.sub(r"[0-9]", "", letters([o])) for o in o_side)
@@ -178,6 +195,7 @@ def grade(bill: str) -> dict:
                          "enrollment change" if explained and res.all_applied else
                          "differs, corrected by resolution" if corrected and res.all_applied else "differs")
         row["hunks"] = hunks
+        row["slip"] = slip and row["result"] == "enrollment change"   # counted apart in the summary (review of #43)
         row["enrollment_corrections"] = corrected
     # A bill whose record shows an enrollment correction is not reproduced, and is listed with the false cleans
     # (it counts against check 3 too): what the resolution changed is not checked (review of #40).
@@ -272,6 +290,7 @@ def main() -> None:
     match = sum(r["result"] == "match" for r in rows)
     after = sum(r["result"] == "match after correction" for r in rows)
     enrol = sum(r["result"] == "enrollment change" for r in rows)
+    slips = [r["bill"] for r in rows if r.get("slip")]
     flagged = [r["bill"] for r in rows if r["result"] == "flagged"]
     fc = [r["bill"] for r in rows if r["false_clean"]]
     lossless = sum(r["lossless"] for r in rows)
@@ -287,7 +306,8 @@ def main() -> None:
         ("bill to bill: every pair compares with nothing lost", lossless == n, f"{lossless} of {n}"),
         ("amendment to bill: enrolled text reproduced (match or enrollment change only) >= 90%", rate >= 0.9,
          f"{match} match + {after} match after correction + {enrol} enrollment change = {match + after + enrol} of "
-         f"{n} ({rate:.0%})"),
+         f"{n} ({rate:.0%}); {len(slips)} of the enrollment changes rest on the slip rule"
+         + (f" ({', '.join(slips)})" if slips else "")),
         ("no false clean (a difference a conforming-change warning names is flagged, not a false clean)", not fc,
          f"{len(fc)}" + (f": {', '.join(fc)}" if fc else "") + f"; flagged {len(flagged)}"
          + (f": {', '.join(flagged)}" if flagged else "")),

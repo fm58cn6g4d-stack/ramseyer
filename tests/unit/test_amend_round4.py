@@ -195,3 +195,31 @@ def test_a_slip_in_the_house_text_is_letters_only():
     assert not g.typo_fix(["(c)Report.—Notlaterthan180weeks."], ["(b)Report.—Notlaterthe180days."], house, set())
     assert not g.typo_fix(["(b)Report.—Notlaterthan180days."], ["(b)Report.—Notlaterthe180days."], house,
                           {"(b)Report.—Notlaterthe180days."})
+
+
+def test_a_word_that_changes_meaning_is_never_a_slip():
+    # Review of #43: a whole word added or removed, or a word such as "or" or "no" changed, is a difference.
+    g = gate()
+    for ours, enrolled in [("Lorem shall not approve the plan.", "Lorem shall approve the plan."),
+                           ("Used for lorem or ipsum.", "Used for lorem and ipsum."),
+                           ("No funds shall be used.", "Any funds shall be used.")]:
+        o, e = g.squash(ours)[0], g.squash(enrolled)[0]
+        assert not g.typo_fix([e], [o], {o}, set(), {o: ours, e: enrolled}), ours
+    ours, enrolled = "the House of Representative", "the House of Representatives"
+    o, e = g.squash(ours)[0], g.squash(enrolled)[0]
+    assert g.typo_fix([e], [o], {o}, set(), {o: ours, e: enrolled})
+
+
+def test_unquoted_inserted_words_are_kept_as_written():
+    # Review of #43: the instruction is rewritten into a standard wording, but the words it inserts are not.
+    from ramseyer.billcompare.amend import Step, _canon
+    form = "On page 3, line 4, after «0», insert: for fiscal years 2019-2020 thru 2022 , as amended"
+    st = Step(1, form, [("q", "lorem")], None, form=form)
+    assert _canon(st) == "On page 3, line 4, insert «1» after «0»"
+    assert st.phrases[1][1] == "for fiscal years 2019-2020 thru 2022 , as amended"
+
+
+def test_a_table_with_no_words_is_named_only_in_the_comparison_reading():
+    bill = etree.fromstring("<bill><legis-body><section><enum>1.</enum><text>Lorem.</text><table><tgroup><tbody><row>"
+                            "<entry/></row></tbody></tgroup></table></section></legis-body></bill>")
+    assert "no text" not in render_root(bill) and "no text" in render_root(bill, containers=True)

@@ -659,8 +659,14 @@ def _canon(st: Step) -> str:
     round). Older bills write the same instruction many ways: a comma left out or put in ("line 3 strike", "after
     «0», insert"), "thru", "lines 17–19", "between lines 16 and 17", "strike «0» insert", the inserted words
     unquoted after a colon ("insert: first disbursed") or held in a block of bare text. Unquoted matter becomes a
-    phrase of its own; the instruction's own words are not changed otherwise."""
+    phrase of its own, cut from the instruction as written, before any of this rewriting (review of #43: "2019-2020"
+    must not become "2019 through 2020"); the instruction's own words are not changed otherwise."""
     f = re.sub(r"^\(\d+\)\s*", "", st.form).strip()
+    raw = re.search(r"\binsert(?: the following)?:\s*(.*)$", f)
+    raw_words = None
+    if raw and "«" not in raw.group(1):
+        raw_words = raw.group(1).strip() or None
+        f = f[:raw.start(1)].rstrip()
     f = re.sub(r"\bthru\b", "through", f)
     f = re.sub(r"(\d+)\s*[\u2013\u2014-]\s*(\d+)", r"\1 through \2", f)
     f = re.sub(r"\s+([,.;:])", r"\1", f)                      # "«0» ," -> "«0»,"
@@ -685,7 +691,7 @@ def _canon(st: Step) -> str:
     # unquoted matter after "insert:" (or a block holding only words): a phrase of its own
     m = re.search(r"\binsert(?: the following)?:\s*(.*)$", f)
     if m and "«" not in m.group(1):
-        words = m.group(1).strip() or _plain_block_text(st.block)
+        words = raw_words or m.group(1).strip() or _plain_block_text(st.block)
         if words:
             st.phrases.append(("unquoted", words))
             k = len(st.phrases) - 1

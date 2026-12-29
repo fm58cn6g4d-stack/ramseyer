@@ -172,13 +172,15 @@ def _body(root, xml_path):
 TABLE_OMITTED = "[table omitted from the dry run"
 
 
-def _mark_tables(body) -> None:
+def _mark_tables(body, containers: bool = False) -> None:
     """A <table> is not rendered as text; a marker line keeps its place, so an instruction carrying one is never
     taken as complete (Pub. L. 113-67 § 402(b)(2): “(C) ... shall be as follows:” and a one-row table)."""
     for t in list(body.iter("table")):
         rows = len(t.findall(".//row"))
         marker = etree.Element("table-omitted")
-        empty = "" if "".join(t.itertext()).strip() else ", no text"     # a table with no words (H.R. 6523, 111th)
+        # A table with no words, named so in the comparison reading only (H.R. 6523, 111th); the parser's reading
+        # is unchanged (review of #43).
+        empty = ", no text" if containers and not "".join(t.itertext()).strip() else ""
         marker.text = f"{TABLE_OMITTED}: {rows} row{'s' if rows != 1 else ''}{empty}]"
         marker.tail = t.tail
         t.getparent().replace(t, marker)
@@ -197,7 +199,7 @@ def render_root(root, name="bill", containers: bool = False) -> str:
     import copy
     root = copy.deepcopy(root)
     body = _body(root, name)
-    _mark_tables(body)
+    _mark_tables(body, containers)
     lines: list[str] = []
     for c in body:
         if c.tag == "continuation-text":
