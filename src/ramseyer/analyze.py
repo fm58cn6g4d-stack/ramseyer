@@ -42,10 +42,11 @@ def draft_text(name: str, data: bytes, changes: str = "accept") -> str:
     return read_draft(name, data, changes)[0]
 
 
-def read_draft(name: str, data: bytes, changes: str = "accept") -> tuple[str, dict | None]:
+def read_draft(name: str, data: bytes, changes: str = "accept", containers: bool = False) -> tuple[str, dict | None]:
     """A draft's text, and for a Word draft how it was read: published bill XML (.xml) is rendered to text; Word
     (.docx) is read with tracked changes accepted (the default) or rejected, and their counts reported (M7); .txt and
-    .md are read as they are."""
+    .md are read as they are. `containers` renders XML containers that are not provisions too (bill comparison:
+    `xmltext.render_root`)."""
     if name.lower().endswith(".docx"):
         from ramseyer.parse.docx import read_docx
         try:
@@ -62,7 +63,7 @@ def read_draft(name: str, data: bytes, changes: str = "accept") -> tuple[str, di
         with tempfile.NamedTemporaryFile(suffix=".xml") as fh:
             fh.write(data)
             fh.flush()
-            return render(Path(fh.name)), None
+            return render(Path(fh.name), containers), None
     if name.lower().endswith((".txt", ".md")):
         return data.decode("utf-8", errors="replace"), None
     raise ValueError("ramseyer reads Word (.docx), .txt, .md and bill .xml drafts (save an older .doc as .docx)")

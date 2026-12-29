@@ -3,16 +3,18 @@ var/m13_report.json.
 
 1. Bill to bill: every version pair in the set (House-passed against enrolled) compares with nothing lost: the
    comparison rebuilds the second version exactly, and every section of each version is in exactly one row.
-2. Amendment to bill, development set (113th to 119th Congresses, third round): applying the Senate amendment to the
-   House-passed bill reproduces the enrolled text in at least 90% of cases, with no false clean (every instruction
-   APPLIED but the text differs), and every instruction not applied carries a reason.
-3. Sealed (110th to 112th, third round): the same, measured once with --sealed, its cases not read before.
+2. Amendment to bill, development set (House bills, 110th to 119th Congresses, fourth round): applying the Senate
+   amendment to the House-passed bill reproduces the enrolled text in at least 90% of cases, with no false clean
+   (every instruction APPLIED but the text differs), and every instruction not applied carries a reason.
+3. Sealed (fourth round, the mirror case: Senate bills the House amended, 110th to 119th, es + eah = enr): the
+   same, measured once with --sealed, its cases not read before.
 
 Texts are compared with spacing removed: the published XML's spacing is typesetting ("35 percent ’" in one file,
 "35 percent’" in the other), not text. A difference is an enrollment change, counted separately because no amendment can
-produce it, only when it is explained: it is typographic (punctuation, hyphens or case); or our text is the Senate's
-inserted text word for word and the enrolled text in its place is not; or a conforming-change warning names it
-(flagged). A concurrent resolution correcting the enrollment, in congress.gov's record, has its instructions carried
+produce it, only when it is explained: it is typographic (punctuation, hyphens or case); or our text is the
+amendment's inserted text word for word and the enrolled text in its place is not; or our line is the first
+chamber's own line, untouched, and the enrolled line differs by a few letters at one place (a slip corrected, never a
+number); or a conforming-change warning names it (flagged). A concurrent resolution correcting the enrollment, in congress.gov's record, has its instructions carried
 out on our result (third round); one not read excuses nothing. Any other difference counts against the gate, and as a false clean when every instruction
 was applied.
 
@@ -35,7 +37,7 @@ from lxml import etree  # noqa: E402
 from ramseyer.billcompare.amend import (APPLIED, TITLE, apply, apply_corrections, needs_print,  # noqa: E402
                                          read_printed)
 from ramseyer.billcompare.compare import compare, normal_text, rebuild, rebuild_old, sections  # noqa: E402
-from ramseyer.parse.xmltext import render, render_root  # noqa: E402
+from ramseyer.parse.xmltext import TABLE_OMITTED, render, render_root  # noqa: E402
 
 VAR = ROOT / "var" / "m13"
 MANIFEST_CORRECTIONS: dict[str, list[str]] = {}
@@ -65,18 +67,40 @@ def block_lines(eas_root) -> set[str]:
             if isinstance(c.tag, str):
                 body.append(etree.fromstring(etree.tostring(c)))
         try:
-            out |= set(squash(render_root(wrap)))
+            out |= set(squash(render_root(wrap, containers=True)))
         except Exception:
             pass
     return out
 
 
+def typo_fix(e_side, o_side, house, senate) -> bool:
+    """One line each side; ours is a line of the House-passed bill as it stands, and not one the amendment inserts;
+    the enrolled line differs from it at one place by at most three letters each way (lines are compared with
+    spacing removed, so this is a slip within a word, not a word changed for another)."""
+    if len(e_side) != 1 or len(o_side) != 1 or o_side[0] not in house or o_side[0] in senate or e_side[0] in house:
+        return False
+    ops = [o for o in difflib.SequenceMatcher(None, o_side[0], e_side[0], autojunk=False).get_opcodes()
+           if o[0] != "equal"]
+    if len(ops) != 1:
+        return False
+    _, i1, i2, j1, j2 = ops[0]
+    a, b = o_side[0][i1:i2], e_side[0][j1:j2]
+    # Letters only: a changed number, date or amount is never a slip.
+    return i2 - i1 <= 3 and j2 - j1 <= 3 and not re.search(r"[0-9]", a + b) and (i2 > i1 or j2 > j1)
+
+
+DEV_VERSIONS = {"passed": "eh", "amendment": "eas", "reported": "rs"}
+VERSIONS: dict[str, dict[str, str]] = {}          # per bill, from the manifest: a Senate bill is es + eah = enr
+
+
 def grade(bill: str) -> dict:
-    eh_p, eas_p, enr_p = (VAR / "xml" / f"{bill}{v}.xml" for v in ("eh", "eas", "enr"))
+    v = VERSIONS.get(bill, DEV_VERSIONS)
+    # eh/eas name the first chamber's bill and the other chamber's amendment, whichever chamber passed it first.
+    eh_p, eas_p, enr_p = (VAR / "xml" / f"{bill}{x}.xml" for x in (v["passed"], v["amendment"], "enr"))
     eh, eas = etree.parse(str(eh_p)).getroot(), etree.parse(str(eas_p)).getroot()
-    pdf = VAR / "pdf" / f"{bill}eh.pdf"
+    pdf = VAR / "pdf" / f"{bill}{v['passed']}.pdf"
     printed = read_printed(pdf) if needs_print(eas) and pdf.exists() else None
-    rs_p = VAR / "xml" / f"{bill}rs.xml"
+    rs_p = VAR / "xml" / f"{bill}{v['reported']}.xml"
     reported = etree.parse(str(rs_p)).getroot() if rs_p.exists() else None
     t0 = time.time()
     res = apply(eh, eas, printed, reported)
@@ -87,8 +111,8 @@ def grade(bill: str) -> dict:
         p = VAR / "conres" / f"{cr}.xml"
         if p.exists():
             fixes += [dict(s.as_dict(), resolution=cr) for s in apply_corrections(res.root, etree.parse(str(p)).getroot())]
-    eh_text, enr_text = render(eh_p), render(enr_p)
-    ours = render_root(res.root)
+    eh_text, enr_text = render(eh_p, containers=True), render(enr_p, containers=True)
+    ours = render_root(res.root, containers=True)
     got, want = squash(ours), squash(enr_text)
     row = {"bill": bill, "steps": [s.as_dict() for s in res.steps], "corrections": fixes,
            "all_applied": res.all_applied,
@@ -99,6 +123,7 @@ def grade(bill: str) -> dict:
         row["result"] = "match after correction" if any(c["status"] == APPLIED for c in fixes) else "match"
     else:
         senate = block_lines(eas)
+        house = set(squash(eh_text))
         hunks, explained, flagged = [], True, False
         warned = [letters([x]) for w in res.warnings for x in w["lines"]]
         corrected = MANIFEST_CORRECTIONS.get(bill) or []
@@ -110,17 +135,30 @@ def grade(bill: str) -> dict:
             # was applied:
             if letters(e_side) == letters(o_side):
                 why = "typographic"                  # punctuation, hyphens or case only
+            elif not e_side and o_side and all(x.startswith(squash(TABLE_OMITTED)[0]) and x.endswith("notext]")
+                                               for x in o_side):
+                # Only tables with no words in them, which the enrolled bill leaves out (an empty one-row table
+                # under an appropriations heading: H.R. 6523, 111th, fourth round): no words differ.
+                why = "typographic"
             elif e_side and o_side and all(x in senate for x in o_side) and not any(x in senate for x in e_side):
                 # Ours is the Senate's inserted text word for word, and the enrolled text in its place is not: the
                 # enrolled bill departs from what the House agreed to (H.R. 3237, 117th). Both sides must have
                 # text: a pure insertion or deletion is not explained this way (review of #40).
                 why = "the Senate's text, enrolled otherwise"
+            elif typo_fix(e_side, o_side, house, senate):
+                # Ours is the House's own line, which no instruction touched, and the enrolled line differs from it
+                # by a few letters at one place: the clerk corrected a slip in the House's text ("Not later the 180
+                # days", H.R. 3606, 112th; "House of Representative", H.R. 6523, 111th). One line, one place.
+                why = "a slip in the House's text corrected at enrollment"
             elif o_side and all(letters([x]) in warned for x in o_side) and all(
+                    letters([e]) in warned or
                     any(re.sub(r"[0-9]", "", letters([e])) == re.sub(r"[0-9]", "", letters([o])) for o in o_side)
                     for e in e_side):
                 # Every line of ours is one a conforming-change warning names (a contents entry for a struck title,
-                # a section left out of order), and the enrolled text in its place is nothing or the same line
-                # with other numbers: the clerk conformed it, and the tool told the reader to.
+                # a section left out of order), and the enrolled text in its place is nothing, the same line with
+                # other numbers, or lines a warning names too (the contents entries of the provisions put in their
+                # place: H.R. 3606 and H.R. 674, 112th, fourth round): the clerk conformed it, and the tool told the
+                # reader to.
                 why = "flagged by a conforming-change warning"
                 flagged = True
             elif e_side and not o_side and all(letters([x]) in warned for x in e_side):
@@ -133,7 +171,7 @@ def grade(bill: str) -> dict:
                 # its content is not checked against the resolution's text (review of #40).
                 why = "unexplained" + ("; the record shows an enrollment correction" if corrected else "")
                 explained = False
-            if len(hunks) < 6:
+            if len(hunks) < 6 or not why.startswith(("typographic", "a slip")):
                 hunks.append({"why": why, "enrolled": [x[:300] for x in e_side][:3],
                               "ours": [x[:300] for x in o_side][:3]})
         row["result"] = ("flagged" if explained and flagged and res.all_applied else
@@ -159,7 +197,7 @@ def effect_check(bills: list[str]) -> tuple[bool, str]:
     from ramseyer.billcompare.effect import effect
     done, bad, instr = 0, [], 0
     for b in bills:
-        pa, pb = VAR / "xml" / f"{b}eh.xml", VAR / "xml" / f"{b}enr.xml"
+        pa, pb = VAR / "xml" / f"{b}{VERSIONS.get(b, DEV_VERSIONS)['passed']}.xml", VAR / "xml" / f"{b}enr.xml"
         try:
             e = effect(pa.name, pa.read_bytes(), pb.name, pb.read_bytes())
         except Exception as ex:
@@ -178,7 +216,8 @@ def tools_check(bill: str) -> tuple[bool, str]:
     import tempfile
     import threading
     import urllib.request
-    eh, eas, enr = (VAR / "xml" / f"{bill}{v}.xml" for v in ("eh", "eas", "enr"))
+    v = VERSIONS.get(bill, DEV_VERSIONS)
+    eh, eas, enr = (VAR / "xml" / f"{bill}{x}.xml" for x in (v["passed"], v["amendment"], "enr"))
     exe = [sys.executable, "-m", "ramseyer.cli"]
     got = []
     with tempfile.TemporaryDirectory() as t:
@@ -212,13 +251,15 @@ def tools_check(bill: str) -> tuple[bool, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sealed", action="store_true", help="measure the sealed set, 110th to 112th (once)")
+    ap.add_argument("--sealed", action="store_true",
+                    help="measure the sealed set once: Senate bills the House amended, 110th to 119th")
     ap.add_argument("--no-effect", action="store_true", help="skip check 4 (the effect comparison, the slow part)")
     a = ap.parse_args()
     split = "sealed" if a.sealed else "dev"
     manifest = json.loads((ROOT / "tests" / "oracle" / ("m13_sealed.json" if a.sealed else "m13_set.json")).read_text())
     MANIFEST_CORRECTIONS.update({r["bill"]: r.get("enrollment_corrections") or [] for r in manifest["bills"]})
     MANIFEST_RESOLUTIONS.update({r["bill"]: r.get("correction_resolutions") or [] for r in manifest["bills"]})
+    VERSIONS.update({r["bill"]: r.get("versions") or DEV_VERSIONS for r in manifest["bills"]})
     bills = [r["bill"] for r in manifest["bills"] if r["split"] == split]
     rows = []
     for b in bills:
@@ -254,9 +295,16 @@ def main() -> None:
         ("effect comparison: every instruction of both versions appears once", effect_ok, effect_msg),
         ("ramseyer compare, ramseyer amend and the app's Compare view write their reports", tools_ok, tools_msg),
     ]
-    out = [f"# M13 gate ({'sealed: 110th to 112th' if a.sealed else 'development: 113th to 119th'})", "",
-           f"Generated {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}; {n} bills where the House agreed to the "
-           "Senate amendment.", "", "| Check | Result | Measured |", "| --- | --- | --- |"]
+    commit = __import__("subprocess").run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                                          capture_output=True, text=True).stdout.strip() or "unknown"
+    dirty = __import__("subprocess").run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                                         capture_output=True, text=True).stdout.strip()
+    who = ("Senate bills where the Senate agreed to the House amendment" if a.sealed else
+           "House bills where the House agreed to the Senate amendment")
+    out = [f"# M13 gate ({'sealed: Senate bills, 110th to 119th' if a.sealed else 'development: 110th to 119th'})",
+           "", f"Generated {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())} at commit {commit}"
+           + (" with uncommitted changes" if dirty else "") + f"; {n} {who}.", "",
+           "| Check | Result | Measured |", "| --- | --- | --- |"]
     out += [f"| {c} | {'PASS' if ok else 'FAIL'} | {m} |" for c, ok, m in checks]
     out += ["", "Instruction statuses: " + ", ".join(f"{v} {k}" for k, v in sorted(status.items())), "",
             "| Bill | Result | Instructions not applied |", "| --- | --- | --- |"]

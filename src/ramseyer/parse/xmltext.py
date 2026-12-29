@@ -79,7 +79,7 @@ def _head_line(el, in_block=False) -> str:
     return ""
 
 
-def _render(el, lines: list[str], in_block: bool) -> None:
+def _render(el, lines: list[str], in_block: bool, containers: bool = False) -> None:
     tag = el.tag
     q = in_block
     if tag in STRUCT:
@@ -104,9 +104,9 @@ def _render(el, lines: list[str], in_block: bool) -> None:
         if not isinstance(c.tag, str):
             continue
         if c.tag in STRUCT:
-            _render(c, lines, in_block)
+            _render(c, lines, in_block, containers)
         elif c.tag == "quoted-block":
-            _block(c, lines)
+            _block(c, lines, containers)
         elif c.tag == "toc":
             for e in c.iter("toc-entry"):
                 lines.append(" ".join("".join(e.itertext()).split()))
@@ -114,21 +114,37 @@ def _render(el, lines: list[str], in_block: bool) -> None:
             lines.append(inline(c, inner=q))
         elif c.tag == "table-omitted":
             lines.append(c.text)
+        elif containers and c.tag in ("header", "text"):
+            # A provision's own heading and words are rendered above. Those of a container that is not a provision
+            # are rendered here: an appropriations Act's headings ("DEPARTMENT OF DEFENSE") and the words under them,
+            # among them a short title (H.R. 3081, 111th: "This Act may be cited as ..." in an
+            # <appropriations-small>), whether the container stands in the body or inside a section (H.J. Res. 76,
+            # 113th, enrolled). Never dropped.
+            if tag not in STRUCT and tag not in SKIP:
+                lines.append(" ".join(inline(c, inner=q).split()) if c.tag == "header" else inline(c, inner=q))
+        elif containers and c.tag == "list":
+            for item in c.iter("list-item"):          # a list inside a provision, as render_root does in the body
+                lines.append(inline(item, inner=q))
+        elif containers and c.tag not in SKIP:
+            _render(c, lines, in_block, containers)
         elif c.tag not in SKIP and tag not in STRUCT:
+            # Without `containers`, as the parser has always read published XML: a container's words are not
+            # rendered (M13 fourth round: law 119-74, an appropriations Act, loses 943 of 1,692 lines this way;
+            # the parser has to read such headings as boundaries before it can take them).
             _render(c, lines, in_block)
 
 
-def _block(qb, lines: list[str]) -> None:
+def _block(qb, lines: list[str], containers: bool = False) -> None:
     inner: list[str] = []
     for c in qb:
         if not isinstance(c.tag, str) or c.tag == "after-quoted-block":
             continue
         if c.tag in STRUCT:
-            _render(c, inner, qb.get("style") or True)
+            _render(c, inner, qb.get("style") or True, containers)
         elif c.tag == "text":
             inner.append(inline(c, inner=True))
         elif c.tag == "quoted-block":
-            _block(c, inner)
+            _block(c, inner, containers)
         else:
             t = " ".join("".join(c.itertext()).split())
             if t:
@@ -162,17 +178,22 @@ def _mark_tables(body) -> None:
     for t in list(body.iter("table")):
         rows = len(t.findall(".//row"))
         marker = etree.Element("table-omitted")
-        marker.text = f"{TABLE_OMITTED}: {rows} row{'s' if rows != 1 else ''}]"
+        empty = "" if "".join(t.itertext()).strip() else ", no text"     # a table with no words (H.R. 6523, 111th)
+        marker.text = f"{TABLE_OMITTED}: {rows} row{'s' if rows != 1 else ''}{empty}]"
         marker.tail = t.tail
         t.getparent().replace(t, marker)
 
 
-def render(xml_path) -> str:
-    return render_root(etree.parse(str(xml_path)).getroot(), xml_path)
+def render(xml_path, containers: bool = False) -> str:
+    return render_root(etree.parse(str(xml_path)).getroot(), xml_path, containers)
 
 
-def render_root(root, name="bill") -> str:
-    """`render` for a parsed bill (M13 renders a bill after applying an amendment to its tree)."""
+def render_root(root, name="bill", containers: bool = False) -> str:
+    """`render` for a parsed bill (M13 renders a bill after applying an amendment to its tree). With `containers`,
+    the headings and words of containers that are not provisions (an appropriations Act's accounts, a short title
+    in an <appropriations-small>, a list inside a provision) are rendered too: bill comparison and the amendment
+    report use it, so no words of either version are left out (M13 fourth round). The parser does not yet, and
+    reads the text as before."""
     import copy
     root = copy.deepcopy(root)
     body = _body(root, name)
@@ -190,7 +211,7 @@ def render_root(root, name="bill") -> str:
             for item in c.iter("list-item"):
                 lines.append(inline(item))
         elif isinstance(c.tag, str):
-            _render(c, lines, False)
+            _render(c, lines, False, containers)
     return "\n".join(line for line in lines if line.strip()) + "\n"
 
 

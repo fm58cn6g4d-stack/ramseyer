@@ -23,7 +23,7 @@ def _version() -> str:
 
 def read(name: str, data: bytes) -> str:
     from ramseyer.analyze import read_draft
-    return read_draft(name, data)[0]
+    return read_draft(name, data, containers=True)[0]      # every word of both versions (M13 fourth round)
 
 
 def compare_files(old_name: str, old: bytes, new_name: str, new: bytes) -> tuple[Comparison, dict]:
@@ -91,7 +91,7 @@ def amend_files(bill_name: str, bill: bytes, amend_name: str, amendment: bytes, 
     except etree.XMLSyntaxError as e:
         raise ValueError(f"could not read the reported bill's XML: {e}") from e
     res = apply(b_root, a_root, printed, r_root)
-    before, after = render_root(b_root, bill_name), render_root(res.root, bill_name)
+    before, after = render_root(b_root, bill_name, True), render_root(res.root, bill_name, True)
     cmp = compare(before, after, Path(bill_name).name, Path(bill_name).name + " as amended")
     meta = {"bill": Path(bill_name).name, "amendment": Path(amend_name).name,
             "bill_hash": hashlib.sha256(bill).hexdigest(), "amendment_hash": hashlib.sha256(amendment).hexdigest(),

@@ -21,6 +21,7 @@ Three forms are carried out:
 from __future__ import annotations
 
 import copy
+import bisect
 import difflib
 import re
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ from pathlib import Path
 from lxml import etree
 
 APPLIED, NOT_FOUND, AMBIGUOUS, NOT_READ, TITLE = "APPLIED", "NOT_FOUND", "AMBIGUOUS", "NOT_READ", "TITLE"
+EMPTY = "EMPTY"            # an empty instruction with an empty block, before a list numbered from (1): nothing to do
 STRUCT_TAGS = {"division", "title", "subtitle", "part", "subpart", "chapter", "subchapter", "section", "subsection",
                "paragraph", "subparagraph", "clause", "subclause", "item", "subitem"}
 PRIVATE = re.compile("[\ue000-\uf8ff]")         # GPO bracket glyphs ("striking \ue127 6 years \ue1bb")
@@ -43,6 +45,7 @@ class Step:
     status: str = NOT_READ
     reason: str = ""
     form: str = ""
+    enum: str = ""                                 # the instruction's own number, "(1)", if it has one
 
     def as_dict(self) -> dict:
         return {"n": self.n, "instruction": self.text, "form": self.form, "status": self.status,
@@ -109,7 +112,9 @@ def steps(eas_root) -> list[Step]:
             if c.tag == "amendment-instruction":
                 printed, keyed, phrases = _instruction(c)
                 block = kids[i + 1] if i + 1 < len(kids) and kids[i + 1].tag == "amendment-block" else None
-                out.append(Step(len(out) + 1, printed, phrases, block, form=keyed))
+                en = c.find("enum")
+                out.append(Step(len(out) + 1, printed, phrases, block, form=keyed,
+                                enum=(en.text or "").strip() if en is not None else ""))
                 i += 2 if block is not None else 1
             elif c.tag == "amendment-block":
                 out.append(Step(len(out) + 1, "", [], c, form=""))
@@ -191,9 +196,88 @@ def _cite(cite: str) -> list[tuple[str, str]] | None:
     return path
 
 
+def _section_words(body, st: Step, f: str) -> bool:
+    """"In section 2(a)(2)(A), strike «0» [each place it appears] and insert «1»": the words changed within that
+    provision of the bill (H.R. 5610, 111th; correction resolutions too)."""
+    m = re.fullmatch(r"In (section [0-9A-Za-z\-]+(?:\([0-9A-Za-z]+\))*), strike «(\d+)»( each place (?:such term|it) "
+                     r"appears)? and insert «(\d+)»\s*\.?", f)
+    if not m:
+        return False
+    ph = [t for _, t in st.phrases]
+    path = _cite(m.group(1))
+    el, why = _locate(body, path) if path else (None, "the place is not read")
+    if el is None:
+        st.status, st.reason = (AMBIGUOUS if why and "times" in why else NOT_FOUND), why
+        return True
+    old, new = ph[int(m.group(2))], ph[int(m.group(4))]
+    flat, pieces = _flat(el)
+    hits = _find_in(flat, 0, len(flat), old)
+    if not hits or (len(hits) > 1 and not m.group(3)):
+        st.status, st.reason = ((NOT_FOUND, f"“{old}” is not in {m.group(1)}") if not hits else
+                                (AMBIGUOUS, f"“{old}” occurs {len(hits)} times in {m.group(1)}"))
+        return True
+    spans = [(a, a + len(re.match(_pat(old), flat[a:]).group())) for a in sorted(hits, reverse=True)]
+    if any(_piece(pieces, a, b) is None for a, b in spans):     # every place checked first: never half done
+        st.status, st.reason = NOT_READ, "the words run across markup"
+        return True
+    for a, b in spans:
+        _edit(pieces, a, b, new)
+    st.status, st.reason = APPLIED, ""
+    return True
+
+
 def _structural(body, st: Step) -> bool:
     f = st.form.rstrip(".:").strip()
     f = re.sub(r"^\(\d+\)\s*", "", f)
+    if _section_words(body, st, f):
+        return True
+    tc = re.fullmatch(r"Strike (title|subtitle|division) ([0-9A-Za-z\-]+) and (?:the )?corresponding table of contents"
+                      r"(?: entries)?(?: on page \d+)?", f)
+    if tc:
+        # The provision, and the contents entries that point into it (H.R. 6523, 111th).
+        path = _cite(f"{tc.group(1)} {tc.group(2)}")
+        el, why = _locate(body, path) if path else (None, "the place is not read")
+        if el is None:
+            st.status, st.reason = (AMBIGUOUS if why and "times" in why else NOT_FOUND), why
+            return True
+        inside = {e.get("id") for e in el.iter() if isinstance(e.tag, str) and e.get("id")}
+        entries = [t for t in body.iter("toc-entry") if t.get("idref") in inside]
+        if not entries:
+            st.status, st.reason = NOT_FOUND, "no contents entry points into it"
+            return True
+        _replace(el, [])
+        for t in entries:
+            t.getparent().remove(t)
+        st.status = APPLIED
+        return True
+    af = re.fullmatch(r"Strike (section [0-9A-Za-z\-]+(?:\([0-9A-Za-z]+\))*) and all that follows and insert the "
+                      r"following", f)
+    if af:
+        # The provision and everything after it in the bill (H.R. 6460, 110th).
+        if st.block is None:
+            st.status, st.reason = NOT_READ, "no matter to insert"
+            return True
+        path = _cite(af.group(1))
+        el, why = _locate(body, path) if path else (None, "the place is not read")
+        if el is None:
+            st.status, st.reason = (AMBIGUOUS if why and "times" in why else NOT_FOUND), why
+            return True
+        parent = el.getparent()
+        i = list(parent).index(el)
+        drop = list(parent)[i:]
+        up = parent
+        while up is not None and up is not body:
+            gp = up.getparent()
+            if gp is None:
+                break
+            drop += list(gp)[list(gp).index(up) + 1:]
+            up = gp
+        for d in drop:
+            d.getparent().remove(d)
+        for k, u in enumerate(_block_units(st.block)):
+            parent.insert(i + k, u)
+        st.status = APPLIED
+        return True
     m = re.fullmatch(r"Strike (sections|section|title|subtitle|division|part) (.+?)(?: of the bill)?"
                      r"( and insert the following)?", f)
     pre = None
@@ -373,11 +457,21 @@ def _window(body, printed: Printed, page: int, lines: tuple[int, int]):
     # matter an earlier instruction inserted (H.R. 1233, 113th: the new paragraph (1) drew page 11, line 2 away).
     own = [k for k, t in enumerate(toks) if not _inserted_at(pieces, t[0])]
     xw = [toks[k][2] for k in own]
-    sm = difflib.SequenceMatcher(None, pw, xw, autojunk=False)
+    # Aligned near the page named, not the whole print against the whole bill: that took minutes per instruction on
+    # the largest bills (110th-112th). The pages around it are anchored by their longest run of words in common with
+    # the bill, then aligned with the stretch of the bill around that anchor.
+    near = [i for i, (_, p, _) in enumerate(printed.words) if page - 2 <= p <= page + 2]
+    i0, i1 = near[0], near[-1] + 1
+    sm = difflib.SequenceMatcher(None, pw[i0:i1], xw, autojunk=False)
+    anchor = sm.find_longest_match(0, i1 - i0, 0, len(xw))
+    span = 2 * (i1 - i0)
+    j0 = max(0, anchor.b - anchor.a - span)
+    j1 = min(len(xw), anchor.b + (i1 - i0 - anchor.a) + span)
+    sm = difflib.SequenceMatcher(None, pw[i0:i1], xw[j0:j1], autojunk=False)
     m = {}
     for a, b, size in sm.get_matching_blocks():
         for k in range(size):
-            m[a + k] = own[b + k]
+            m[i0 + a + k] = own[j0 + b + k]
     hit = [m[i] for i in want if i in m]
     # The matched words must cover one short passage of the bill: no longer than the printed lines plus two words
     # (a print has words the XML lacks, "SEC.", and glues a heading to its text, "DOLOR.—The"). Scattered matches
@@ -385,13 +479,27 @@ def _window(body, printed: Printed, page: int, lines: tuple[int, int]):
     if len(hit) * 2 < len(want) or hit[-1] - hit[0] + 1 > len(want) + 2:
         return None, "the printed lines do not match one passage of the bill's text", flat, pieces, toks
     lo, hi = hit[0], hit[-1]
+    # The print sets two numbers as one word, "(B)(i)", where the bill has "(B)" and "(i)": a first printed word left
+    # unmatched that the bill's words just before the window spell together belongs to the window (H.R. 5715, 110th).
+    if want[0] not in m:
+        for n in (2, 3):
+            if lo - n >= 0 and "".join(t[2] for t in toks[lo - n:lo]) == pw[want[0]]:
+                lo -= n
+                break
     return (toks[lo][0], toks[hi][1], lo, hi), None, flat, pieces, toks
 
 
 def _pat(phrase: str) -> str:
     """The phrase as a pattern: any spacing between words, and whole words only at its ends ("strike 2" must not
     match the 2 of "20")."""
-    pat = r"\s+".join(re.escape(w) for w in phrase.split())
+    def word(w: str) -> str:
+        # An apostrophe is straight in one and curly in the other ("agency's", H.R. 5715, 110th); double quotation
+        # marks may be markup in the bill (<quote>27 years</quote>, H.R. 2944, 112th), so they may be absent.
+        out = ""
+        for ch in w:
+            out += "[\u2019']" if ch in "'\u2019" else '[\u201c\u201d"]?' if ch in '"\u201c\u201d' else re.escape(ch)
+        return out
+    pat = r"\s+".join(word(w) for w in phrase.split())
     if re.match(r"\w", phrase):
         pat = r"(?<!\w)" + pat
     if re.search(r"\w$", phrase):
@@ -404,13 +512,24 @@ def _pat(phrase: str) -> str:
 
 
 def _find_in(flat: str, s: int, e: int, phrase: str) -> list[int]:
-    return [s + m.start() for m in re.finditer(_pat(phrase), flat[s:e])]
+    """Where the phrase begins within [s, e). It may run on past e: words named on a line often end on the next
+    ("line 14, strike lenders willing to make loans", the last words on line 15: H.R. 5715, 110th)."""
+    return [s + m.start() for m in re.finditer(_pat(phrase), flat[s:]) if s + m.start() < e]
+
+
+_ENDS: list = [None, None]          # [pieces, their end offsets]: the last pieces list looked up
 
 
 def _piece(pieces, a: int, b: int):
-    for s, e, el, attr in pieces:
-        if s <= a and b <= e:
-            return s, el, attr
+    """The first piece of text holding a..b. Pieces lie in order without overlap, so it is the first piece that ends
+    at or after b, if it begins at or before a (found by bisection: a scan per word made the largest bills take
+    minutes per instruction)."""
+    if _ENDS[0] is not pieces:
+        _ENDS[0], _ENDS[1] = pieces, [e for _, e, _, _ in pieces]
+    k = bisect.bisect_left(_ENDS[1], b)
+    if k < len(pieces) and pieces[k][0] <= a:
+        s, _, el, attr = pieces[k]
+        return s, el, attr
     return None
 
 
@@ -425,6 +544,32 @@ def _edit(pieces, a: int, b: int, new: str) -> bool:
         if i > 0 and old[i - 1] == " " and (j >= len(old) or old[j] in " ,.;:)"):
             i -= 1
     setattr(el, attr, old[:i] + new + old[j:])
+    return True
+
+
+def _tail_and_siblings(pieces, toks, a: int, b: int, new: str) -> bool:
+    """Strike from `a`, inside one provision with no provisions under it, to `b`, the end of whole provisions that
+    follow it at the same level ("strike the semicolon and all that follows through line 19 and insert a period",
+    the semicolon ending paragraph (2) and the lines after it paragraph (3): H.R. 2056, 112th). The provision's
+    words from `a` on are replaced by `new` and the following provisions removed. False, changing nothing, unless
+    the struck matter is exactly that."""
+    own = _owner(pieces, a)
+    p = next((x for x in [own, *own.iterancestors()] if x.tag in STRUCT_TAGS), None) if own is not None else None
+    if p is None or p.getparent() is None or any(c.tag in STRUCT_TAGS for c in p.iter() if c is not p):
+        return False
+    t_end = max((k for k, t in enumerate(toks) if t[1] <= b), default=None)
+    pa, pe = _span(p, pieces, toks)
+    if t_end is None or pe < 0 or pe >= t_end or toks[pe][1] <= a:
+        return False
+    run = _run(pieces, toks, pe + 1, t_end, tag=p.tag)
+    if run is None or run[0] is not p.getparent() or run[1] != list(p.getparent()).index(p) + 1:
+        return False
+    parent, i, j = run
+    gone = list(parent)[i:j + 1]
+    if not _replace_span(pieces, a, toks[pe][1], new):
+        return False
+    for g in gone:
+        parent.remove(g)
     return True
 
 
@@ -448,8 +593,116 @@ def _cut(pieces, a: int, b: int) -> bool:
     return True
 
 
-def _pageline(body, st: Step, printed: Printed | None) -> bool:
+def _replace_span(pieces, a: int, b: int, new: str) -> bool:
+    """Replace the words a..b with `new`, also where they run across inline markup within one provision ("strike
+    “27 years” or “27-year period”", the bill quoting each with <quote>: H.R. 2944, 112th). The new words go where
+    the struck ones began, in the run of text before them if there is one. False, changing nothing, otherwise."""
+    if _edit(pieces, a, b, new):
+        return True
+    # Where the new words go: inside the run of text the struck words begin in, if they begin after its start
+    # (the cut keeps that run's first part); else at the end of the run just before them, which the cut does not
+    # touch. Either way the place is chosen before anything changes, so nothing is ever half done.
+    inner = next(((s, el, attr) for s, e, el, attr in pieces if s < a < e), None)
+    before = next(((s, e, el, attr) for s, e, el, attr in reversed(pieces) if e <= a), None)
+
+    def prov(el, attr):
+        o = el if attr == "text" else el.getparent()
+        return next((x for x in [o, *o.iterancestors()] if x.tag in STRUCT_TAGS), None) if o is not None else None
+    if before is not None:
+        at = next(((el, attr) for s, e, el, attr in pieces if s <= a < e), None)
+        bo = before[2] if before[3] == "text" else before[2].getparent()
+        if at is None or _in_head(bo) or prov(before[2], before[3]) is not prov(*at):
+            before = None                           # never into a heading, a number or another provision
+    if inner is None and before is None:
+        return False
+    if not _cut(pieces, a, b):
+        return False
+    if inner is not None:
+        s0, el, attr = inner
+        cur = getattr(el, attr) or ""
+        k = a - s0
+    else:
+        _, _, el, attr = before
+        cur = getattr(el, attr) or ""
+        k = len(cur)
+    head, tail = cur[:k], cur[k:]
+    gap = "" if not head or head.endswith((" ", "\n", "\t")) or new[:1] in ",.;:)" else " "
+    setattr(el, attr, head + gap + new + tail)
+    return True
+
+
+PLACE = r"On page (\d+),? "
+MARKS = {"the period": ".", "the comma": ",", "the semicolon": ";", "the colon": ":"}
+
+
+def _words_block(block) -> str | None:
+    """The words of a block that inserts words, not provisions: bare text, or one continuation-text."""
+    t = _plain_block_text(block)
+    if t is not None:
+        return t
+    kids = [c for c in block if isinstance(c.tag, str)]
+    if len(kids) == 1 and kids[0].tag == "continuation-text":
+        return " ".join("".join(kids[0].itertext()).split()) or None
+    return None
+
+
+def _plain_block_text(block) -> str | None:
+    """The words of a block that holds words, not provisions (an amendment-block of bare text): its text, else None."""
+    if block is None or any(isinstance(c.tag, str) for c in block):
+        return None
+    t = " ".join((block.text or "").split())
+    return t or None
+
+
+def _canon(st: Step) -> str:
+    """The instruction in one standard wording, so one reader takes apart place, anchor, verb and matter (fourth
+    round). Older bills write the same instruction many ways: a comma left out or put in ("line 3 strike", "after
+    «0», insert"), "thru", "lines 17–19", "between lines 16 and 17", "strike «0» insert", the inserted words
+    unquoted after a colon ("insert: first disbursed") or held in a block of bare text. Unquoted matter becomes a
+    phrase of its own; the instruction's own words are not changed otherwise."""
     f = re.sub(r"^\(\d+\)\s*", "", st.form).strip()
+    f = re.sub(r"\bthru\b", "through", f)
+    f = re.sub(r"(\d+)\s*[\u2013\u2014-]\s*(\d+)", r"\1 through \2", f)
+    f = re.sub(r"\s+([,.;:])", r"\1", f)                      # "«0» ," -> "«0»,"
+    f = re.sub(r"^On page (\d+),? line (\d+) through (?:line )?(\d+),? strike and insert", r"On page \1, strike lines \2 "
+               r"through \3 and insert", f)
+    f = re.sub(r"^On page (\d+),? line (\d+) through page (\d+),? line (\d+),? strike and insert", r"On page \1, strike "
+               r"line \2 and all that follows through page \3, line \4, and insert", f)
+    f = re.sub(r"^On page (\d+),? between lines (\d+) and \d+,? insert", r"On page \1, after line \2, insert", f)
+    f = re.sub(r"^On page (\d+),? strike line (\d+) (?:through the end of|and all that follows through) line (\d+)\b",
+               r"On page \1, strike lines \2 through \3", f)
+    f = re.sub(r"^On page (\d+),? strike lines (\d+) through (\d+), and insert", r"On page \1, strike lines \2 through \3 "
+               r"and insert", f)
+    # place, then a comma, then the verb
+    f = re.sub(r"^(On page \d+),? (lines? \d+(?: (?:and|through) (?:line )?\d+)?|after line \d+|beginning on line \d+),? "
+               r"(?=strike|insert|after|before)", r"\1, \2, ", f)
+    f = re.sub(r"\bstrike «(\d+)»,? insert\b", r"strike «\1» and insert", f)
+    f = re.sub(r"\bstrike «(\d+)», and insert\b", r"strike «\1» and insert", f)
+    f = re.sub(r"\binsert the following:? «", "insert «", f)
+    f = re.sub(r"\binsert: ?«", "insert «", f)
+    f = re.sub(r", (after|before) «(\d+)»,? insert «(\d+)»", r", insert «\3» \1 «\2»", f)
+    f = re.sub(r", before (the period|the comma|the semicolon) insert «(\d+)»", r", insert «\2» before \1", f)
+    # unquoted matter after "insert:" (or a block holding only words): a phrase of its own
+    m = re.search(r"\binsert(?: the following)?:\s*(.*)$", f)
+    if m and "«" not in m.group(1):
+        words = m.group(1).strip() or _plain_block_text(st.block)
+        if words:
+            st.phrases.append(("unquoted", words))
+            k = len(st.phrases) - 1
+            tail = f[:m.start()]
+            mm = re.search(r", (after|before) «(\d+)»,? $", tail)
+            f = (tail[:mm.start()] + f", insert «{k}» {mm.group(1)} «{mm.group(2)}»" if mm else tail + f"insert «{k}»")
+    return f.rstrip(".").strip()
+
+
+def _new_phrase(ph: dict, text: str) -> int:
+    k = max(ph, default=-1) + 1
+    ph[k] = text
+    return k
+
+
+def _pageline(body, st: Step, printed: Printed | None) -> bool:
+    f = _canon(st) if st.form.lstrip("(0123456789) ").startswith("On page") else re.sub(r"^\(\d+\)\s*", "", st.form).strip()
     m = re.match(r"On page (\d+), (?:lines? (\d+)(?: (?:and|through) (?:line )?(\d+))?|after line (\d+)|beginning on "
                  r"line (\d+)), (.*)$", f)
     b = re.match(r"(?:Beginning on|On) page (\d+), strike line (\d+),? and all that follows through (the end|page "
@@ -460,10 +713,28 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
                   r"(?:,? and insert(?: the following)?:?)?\.?$", f)
     em = re.match(r"On page (\d+), strike line (\d+) and all that follows through the end of the matter following "
                   r"line (\d+),? and insert the following:?$", f)
-    if not m and not b and not ln and not em and not fr:
+    lw = re.match(r"On page (\d+), strike lines? (\d+)(?: (?:and|through) (\d+))? and insert «(\d+)»$", f)
+    if not m and not b and not ln and not em and not fr and not lw:
         return False
     if printed is None:
         st.status, st.reason = NOT_READ, "needs the printed bill (its PDF) for page and line numbers"
+        return True
+    if lw:
+        # Whole lines replaced by words, not provisions ("strike lines 5 and 6 and insert the following: «...»",
+        # H.R. 1777, 110th): carried out when the lines' words are one run of text.
+        if st.block is not None and _block_units(st.block):
+            st.status, st.reason = NOT_READ, "inserts both words and provisions in place of the lines"
+            return True
+        pg, l1 = int(lw.group(1)), int(lw.group(2))
+        win, why, flat, pieces, _ = _window(body, printed, pg, (l1, int(lw.group(3) or l1)))
+        if win is None:
+            st.status, st.reason = NOT_FOUND, why
+            return True
+        new = st.phrases[int(lw.group(4))][1]
+        if not _replace_span(pieces, win[0], win[1], new):
+            st.status, st.reason = NOT_READ, "the struck lines run across more than one provision"
+        else:
+            st.status = APPLIED
         return True
     if em:
         # "the end of the matter following line 6": through the end of the provision that line 6 leads into, the
@@ -481,6 +752,22 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
             return True
         return _strike_lines(body, st, printed, int(fr.group(1)), (int(fr.group(2)), int(fr.group(2))),
                              (int(fr.group(3)), int(fr.group(4))))
+    if ln and st.block is not None and _words_block(st.block) is not None:
+        # The lines are replaced by words the block holds as bare text or a continuation ("strike lines 10 and 11 and
+        # insert the following:" and a <continuation-text>, H.R. 1383, 112th): carried out as words.
+        pg, l1 = int(ln.group(1)), int(ln.group(2))
+        if ln.group(4):
+            st.status, st.reason = NOT_READ, "words in place of lines running onto another page: not carried out"
+            return True
+        win, why, flat, pieces, _ = _window(body, printed, pg, (l1, int(ln.group(3) or l1)))
+        if win is None:
+            st.status, st.reason = NOT_FOUND, why
+            return True
+        if not _replace_span(pieces, win[0], win[1], _words_block(st.block)):
+            st.status, st.reason = NOT_READ, "the struck lines run across more than one provision"
+        else:
+            st.status = APPLIED
+        return True
     if ln:
         if " and insert" in f and st.block is None:
             st.status, st.reason = NOT_READ, "no matter to insert"
@@ -503,11 +790,70 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
     begins = m.group(5) is not None                 # "beginning on line 25": the words start there, may run on
     lines = (int(m.group(5)),) * 2 if begins else (int(m.group(2)), int(m.group(3) or m.group(2)))
     rest = m.group(6).rstrip(".:").strip()
-    win, why, flat, pieces, _ = _window(body, printed, page, lines)
+    win, why, flat, pieces, toks = _window(body, printed, page, lines)
     if win is None:
         st.status, st.reason = NOT_FOUND, why
         return True
     s, e = win[0], win[1]
+    # a mark named in words is the anchor ("insert «0» after the semicolon", "before the period")
+    for name, mark in MARKS.items():
+        if re.search(rf"\b(?:after|before|strike) {name}\b", rest):
+            k = max(ph, default=-1) + 1
+            ph[k] = mark
+            rest = re.sub(rf"\b(after|before|strike) {name}\b", rf"\1 «{k}»", rest, count=1)
+    rest = re.sub(r" and insert a period$", f" and insert «{_new_phrase(ph, '.')}»", rest)
+    rest = re.sub(r"and all that follows (?:to|through) (?:the end period|the period at the end)\b",
+                  "and all that follows through the end period", rest)
+    rg = re.fullmatch(r"strike «(\d+)» and all that follows through (?:«(\d+)»(?: on line (\d+))?|(?:the end of )?line "
+                      r"(\d+)|(the end period))(?: and insert «(\d+)»)?", rest)
+    if rg:
+        # From the first words through the last, both quoted; the first begins in the lines named, the last may lie
+        # on a later line of the same page ("on line 17").
+        x = ph[int(rg.group(1))]
+        y = ph[int(rg.group(2))] if rg.group(2) else None
+        new = ph[int(rg.group(6))] if rg.group(6) else ""
+        e2 = e
+        upto = rg.group(3) or rg.group(4)
+        if upto:
+            w2, why2, *_ = _window(body, printed, page, (int(upto), int(upto)))
+            if w2 is None:
+                st.status, st.reason = NOT_FOUND, why2
+                return True
+            e2 = w2[1]
+        hits = _find_in(flat, s, e, x)
+        if len(hits) != 1:
+            st.status, st.reason = ((NOT_FOUND, f"“{x[:60]}” is not on page {page}, line {lines[0]}") if not hits else
+                                    (AMBIGUOUS, f"“{x[:60]}” occurs {len(hits)} times there"))
+            return True
+        if rg.group(5):
+            # "to the end period": through the period that ends the words of the provision the first words are in
+            # (H.R. 5834, 110th).
+            pc = _piece(pieces, hits[0], hits[0] + 1)
+            run_end = pc[0] + len(getattr(pc[1], pc[2]) or "") if pc else None
+            last = flat[:run_end].rstrip() if run_end else ""
+            if not last.endswith("."):
+                st.status, st.reason = NOT_FOUND, "the words do not end with a period there"
+                return True
+            ends, y = [len(last)], "the end period"
+        elif y is None:
+            # "through line 19": to the end of that line's words (H.R. 2056, 112th)
+            ends = [e2] if e2 > hits[0] else []
+            y = f"line {upto}"
+        else:
+            ends = [a + len(re.match(_pat(y), flat[a:]).group()) for a in _find_in(flat, hits[0], e2, y)]
+        if not ends:
+            st.status, st.reason = NOT_FOUND, f"“{y[:60]}” does not follow “{x[:40]}” there"
+            return True
+        if len(ends) > 1:
+            st.status, st.reason = AMBIGUOUS, f"“{y[:60]}” occurs {len(ends)} times after “{x[:40]}” there"
+            return True
+        if _replace_span(pieces, hits[0], ends[0], new):
+            st.status = APPLIED
+        elif _tail_and_siblings(pieces, toks, hits[0], ends[0], new):
+            st.status = APPLIED
+        else:
+            st.status, st.reason = NOT_READ, "the words run across more than one provision"
+        return True
     if begins:
         sm = re.fullmatch(r"strik(?:e|ing) «(\d+)»", rest)
         if not sm:
@@ -566,11 +912,13 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
         new = y if op == "replace" else "" if op == "strike" else x
         hits = _find_in(flat, s, e, anchor)
         if "each place it appears" in rest and op == "replace" and hits:
-            for a in sorted(hits, reverse=True):
-                end = a + len(re.match(_pat(anchor), flat[a:]).group())
-                if not _edit(pieces, a, end, new):
-                    st.status, st.reason = NOT_READ, "the words run across markup"
-                    return True
+            spans = [(a, a + len(re.match(_pat(anchor), flat[a:]).group())) for a in sorted(hits, reverse=True)]
+            # Every place is checked before any is changed: never half done.
+            if any(_piece(pieces, a, end) is None for a, end in spans):
+                st.status, st.reason = NOT_READ, "the words run across markup"
+                return True
+            for a, end in spans:
+                _edit(pieces, a, end, new)
             st.status = APPLIED
             return True
         if not hits:
@@ -588,7 +936,7 @@ def _pageline(body, st: Step, printed: Printed | None) -> bool:
         elif op == "before":
             ok = _edit(pieces, a, a, new + " ")
         else:
-            ok = _edit(pieces, a, end, new)
+            ok = _replace_span(pieces, a, end, new)
         if not ok:
             st.status, st.reason = NOT_READ, "the words run across markup"
         else:
@@ -612,9 +960,14 @@ def _owner(pieces, pos: int):
     return el if attr == "text" else el.getparent()
 
 
+_OWNERS: list = [None, None, None]  # [pieces, toks, each word's owning element]: the last pair looked up
+
+
 def _span(el, pieces, toks) -> tuple[int, int]:
+    if _OWNERS[0] is not pieces or _OWNERS[1] is not toks:
+        _OWNERS[:] = [pieces, toks, [_owner(pieces, t[0]) for t in toks]]
     ids = {id(x) for x in el.iter()}
-    mine = [i for i, t in enumerate(toks) if (o := _owner(pieces, t[0])) is not None and id(o) in ids]
+    mine = [i for i, o in enumerate(_OWNERS[2]) if o is not None and id(o) in ids]
     return (min(mine), max(mine)) if mine else (-1, -1)
 
 
@@ -847,7 +1200,7 @@ class Result:
 
     @property
     def all_applied(self) -> bool:
-        return all(s.status in (APPLIED, TITLE) for s in self.steps) and bool(self.steps)
+        return all(s.status in (APPLIED, TITLE, EMPTY) for s in self.steps) and any(s.status != EMPTY for s in self.steps)
 
 
 def whole_substitute_reported(reported_root) -> bool:
@@ -871,12 +1224,20 @@ def apply(bill_root, amendment_root, printed: Printed | None = None, reported=No
     root = copy.deepcopy(bill_root)
     body = body_of(root)
     out = steps(amendment_root)
-    for st in out:
+    for k, st in enumerate(out):
         f = st.form
         if not f.strip():
-            st.status, st.reason = NOT_READ, "the instruction has no text"
+            # An empty instruction whose block is empty too, with the next instruction numbered (1), is a blank pair
+            # left before the numbered list (H.R. 5715, 110th): nothing was dropped from the list. Any other empty
+            # instruction may have lost its words, and stays NOT_READ.
+            nxt = out[k + 1] if k + 1 < len(out) else None
+            blank = st.block is None or (not (st.block.text or "").strip() and len(st.block) == 0)
+            if blank and nxt is not None and (nxt.enum == "(1)" or re.match(r"\(1\)\s", nxt.form)):
+                st.status, st.reason = EMPTY, "an empty instruction and an empty block before the numbered list"
+            else:
+                st.status, st.reason = NOT_READ, "the instruction has no text"
             continue
-        lieu = re.fullmatch(r"(\(\d+\)\s*)?In lieu of the matter proposed to be inserted,? insert the following:?",
+        lieu = re.fullmatch(r"(\(\d+\)\s*)?In lieu of (?:the )?matter proposed to be inserted,? insert the following:?",
                             f.strip(), re.I)
         if lieu and not whole_substitute_reported(reported):
             st.status, st.reason = NOT_READ, ("replaces the matter a committee amendment proposed to insert: needs the "
@@ -1045,25 +1406,7 @@ def apply_corrections(root, conres_root) -> list[Step]:
     for st in out:
         f = re.sub(r"^\(\d+\)\s*", "", st.form).strip()
         ph = [t for _, t in st.phrases]
-        m = re.fullmatch(r"In (section [0-9A-Za-z\-]+(?:\([0-9A-Za-z]+\))*), strike «(\d+)»( each place (?:such term|it) "
-                         r"appears)? and insert «(\d+)»\s*\.?", f)
-        if m:
-            path = _cite(m.group(1))
-            el, why = _locate(body, path) if path else (None, "the place is not read")
-            if el is None:
-                st.status, st.reason = (AMBIGUOUS if why and "times" in why else NOT_FOUND), why
-                continue
-            old, new = ph[int(m.group(2))], ph[int(m.group(4))]
-            flat, pieces = _flat(el)
-            hits = _find_in(flat, 0, len(flat), old)
-            if not hits or (len(hits) > 1 and not m.group(3)):
-                st.status, st.reason = ((NOT_FOUND, f"“{old}” is not in {m.group(1)}") if not hits else
-                                        (AMBIGUOUS, f"“{old}” occurs {len(hits)} times in {m.group(1)}"))
-                continue
-            ok = True
-            for a in sorted(hits, reverse=True):
-                ok = _edit(pieces, a, a + len(re.match(_pat(old), flat[a:]).group()), new) and ok
-            st.status, st.reason = (APPLIED, "") if ok else (NOT_READ, "the words run across markup")
+        if _section_words(body, st, f):
             continue
         if re.match(r"At the end, add the following", f) and st.block is not None:
             units = _block_units(st.block)
