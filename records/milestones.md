@@ -2192,8 +2192,10 @@ exactly. None of the House's page-and-line wordings was read.
 - The instruction rewriting changed the words an instruction inserts when they were unquoted ("2019-2020" became
   "2019 through 2020"). Those words are now cut from the instruction as written, before it is rewritten.
 - The slip rule excused a removed "not", "or" changed to "and" and "No" changed to "Any". It now compares the lines
-  with their spacing: the same words but one, changed by at most three letters, never a word such as "not", "or",
-  "no", "any" or "shall". The bills resting on the rule are counted apart in the gate's summary.
+  with their spacing: the same words but one, changed by at most three letters at the end of that word, never a word
+  such as "not", "or", "no", "any" or "shall". A changed beginning ("ineligible" to "eligible", "increase" to
+  "decrease", "includes" to "excludes", found at the second review) is never a slip. The bills resting on the rule
+  are counted apart in the gate's summary. Rerun at 9e69851 without the effect comparison: the same figures.
 - The "no text" table marker now appears in the comparison reading only, so the parser's reading is truly unchanged
   (checked again byte for byte, 997 files).
 - The sealed result above stands as measured once, before these fixes, and was not measured again.
