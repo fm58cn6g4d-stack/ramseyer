@@ -80,7 +80,7 @@ MEANING = {"not", "no", "nor", "or", "and", "any", "all", "may", "shall", "each"
 
 def typo_fix(e_side, o_side, house, senate, spaced=None) -> bool:
     """One line each side; ours is a line of the House-passed bill as it stands, and not one the amendment inserts;
-    the enrolled line has the same words but one, which differs from ours by at most three letters at one place, with
+    the enrolled line has the same words but one, which differs from ours by at most three letters at its end, with
     no digits ("the 180" -> "than 180", "Representative" -> "Representatives"). The lines are compared with their
     spacing (`spaced` maps a squashed line to the line as rendered), so a word added or removed is never a slip, nor
     is a change to a word in MEANING (review of #43: "shall not approve" -> "shall approve", "or" -> "and")."""
@@ -100,7 +100,10 @@ def typo_fix(e_side, o_side, house, senate, spaced=None) -> bool:
     if len(ops) != 1:
         return False
     _, i1, i2, j1, j2 = ops[0]
-    # Letters only: a changed number, date or amount is never a slip.
+    # At the end of the word only, after a kept beginning: a prefix changed ("ineligible" -> "eligible", "increase" ->
+    # "decrease") is never a slip (review of #43). Letters only: a changed number, date or amount is never a slip.
+    if i1 == 0 or i2 != len(a) or j2 != len(b):
+        return False
     return i2 - i1 <= 3 and j2 - j1 <= 3 and not re.search(r"[0-9]", a[i1:i2] + b[j1:j2]) and (i2 > i1 or j2 > j1)
 
 

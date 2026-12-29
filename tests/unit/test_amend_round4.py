@@ -188,13 +188,16 @@ def test_words_in_a_container_that_is_not_a_provision_are_rendered():
 
 def test_a_slip_in_the_house_text_is_letters_only():
     g = gate()
-    house = {"(b)Report.—Notlaterthe180days.", "Amountsof$100areavailable."}
-    assert g.typo_fix(["(b)Report.—Notlaterthan180days."], ["(b)Report.—Notlaterthe180days."], house, set())
+    lines = ["(b) Report.—Not later the 180 days.", "(b) Report.—Not later than 180 days.", "Amounts of $100 are available.",
+             "Amounts of $200 are available.", "(c) Report.—Not later than 180 weeks."]
+    sp = {g.squash(x)[0]: x for x in lines}
+    q = {x: g.squash(x)[0] for x in lines}
+    house = {q[lines[0]], q[lines[2]]}
+    assert g.typo_fix([q[lines[1]]], [q[lines[0]]], house, set(), sp)
     # a number is never a slip; nor two places; nor a line the amendment inserts
-    assert not g.typo_fix(["Amountsof$200areavailable."], ["Amountsof$100areavailable."], house, set())
-    assert not g.typo_fix(["(c)Report.—Notlaterthan180weeks."], ["(b)Report.—Notlaterthe180days."], house, set())
-    assert not g.typo_fix(["(b)Report.—Notlaterthan180days."], ["(b)Report.—Notlaterthe180days."], house,
-                          {"(b)Report.—Notlaterthe180days."})
+    assert not g.typo_fix([q[lines[3]]], [q[lines[2]]], house, set(), sp)
+    assert not g.typo_fix([q[lines[4]]], [q[lines[0]]], house, set(), sp)
+    assert not g.typo_fix([q[lines[1]]], [q[lines[0]]], house, {q[lines[0]]}, sp)
 
 
 def test_a_word_that_changes_meaning_is_never_a_slip():
@@ -202,12 +205,16 @@ def test_a_word_that_changes_meaning_is_never_a_slip():
     g = gate()
     for ours, enrolled in [("Lorem shall not approve the plan.", "Lorem shall approve the plan."),
                            ("Used for lorem or ipsum.", "Used for lorem and ipsum."),
-                           ("No funds shall be used.", "Any funds shall be used.")]:
+                           ("No funds shall be used.", "Any funds shall be used."),
+                           ("Lorem is ineligible.", "Lorem is eligible."),
+                           ("An increase in ipsum.", "A decrease in ipsum."),
+                           ("The term includes dolor.", "The term excludes dolor.")]:
         o, e = g.squash(ours)[0], g.squash(enrolled)[0]
         assert not g.typo_fix([e], [o], {o}, set(), {o: ours, e: enrolled}), ours
-    ours, enrolled = "the House of Representative", "the House of Representatives"
-    o, e = g.squash(ours)[0], g.squash(enrolled)[0]
-    assert g.typo_fix([e], [o], {o}, set(), {o: ours, e: enrolled})
+    for ours, enrolled in [("the House of Representative", "the House of Representatives"),
+                           ("Not later the 180 days", "Not later than 180 days")]:
+        o, e = g.squash(ours)[0], g.squash(enrolled)[0]
+        assert g.typo_fix([e], [o], {o}, set(), {o: ours, e: enrolled}), ours
 
 
 def test_unquoted_inserted_words_are_kept_as_written():
