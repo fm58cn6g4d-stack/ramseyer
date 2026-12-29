@@ -141,3 +141,47 @@ What is fixed or added, from the second round's sealed failures:
 
 **Gate, third round:** the same as the second round's, with development = 113th to 119th Congresses and the sealed
 set = 110th to 112th Congresses: at least 90% reproduced and no false clean on each, the sealed set measured once.
+
+### Fourth round (set Dec 29, 2026; Espen asked for the plan; Espen may change it)
+
+The third round's sealed Congresses (110th to 112th) were looked at after measuring, so they join development:
+development is now every House bill the House agreed to the Senate's amendment to, 110th to 119th Congresses (300
+bills).
+
+**The fresh sealed set is the mirror case.** The 108th and 109th Congresses were the plan, but GovInfo has no XML
+for any of their bill versions, only text and PDF (checked first; see `records/verify-first.md`). Measuring them
+would need a separate text reader. That is a different tool, and the result would measure that reader, not this
+one. The sealed set is instead **Senate bills the House amended and the Senate agreed to the House amendment**,
+110th to 119th Congresses. The answer key is the same equation with the chambers swapped: the Senate-passed bill
+(`es`) plus the House amendment (`eah`) equals the enrolled bill. GovInfo lists about 170 House amendments to Senate
+bills in those Congresses, all with XML. None of them has been read. These cases test something new: amendments
+drafted by the House, whose page and line numbers name the Senate's print. As before, the set is downloaded only after
+the fixes are committed, measured once, and its cases are not read before measuring. Its result is reported as it
+comes.
+
+What is fixed or added, from the third round's sealed failures:
+
+- **Page-and-line instructions read by grammar, not by a list of wordings.** Most of the sealed set's 30 failures are
+  page-and-line instructions in wordings the reader did not have, for example:
+  - "strike «x» and insert: words" with the inserted words unquoted;
+  - "after «x» insert:" and "before the period insert";
+  - "after line N insert:";
+  - "strike lines N and N";
+  - "line N through page P line Q strike and insert".
+
+  One reader will take an instruction apart: the place (page, line or lines, through page and line), the anchor (a
+  quoted phrase, the period, the comma, "all that follows"), the verb (strike, insert, strike and insert) and the
+  matter. It replaces the separate wording patterns, which stay as its tests.
+- **A contents heading that no longer matches its provision is a conforming-change warning.** In H.R. 3606 and
+  H.R. 674 (112th), a title was struck and replaced, and the enrolled table of contents carries the new heading. Ours
+  kept the old one, and no warning fired, because the entry still pointed to a real provision.
+- **H.R. 725 and H.R. 3081 (111th) are traced** before anything is built for them. In H.R. 725 the Senate's matter
+  was enrolled reorganized (its division made a title, its sections renumbered); H.R. 3081 has a short title in the
+  enrolled text that ours lacks.
+- **Instructions with no text** (three in the sealed set) are looked at: an instruction carried as an image, a
+  table or a form not rendered stays NOT_READ, with its reason named.
+- **The record names the commit of each measured run** (the reviewer's note on PR #42).
+
+**Gate, fourth round:** at least 90% reproduced and no false clean on development (110th to 119th House bills) and,
+separately, on the sealed set (Senate bills, 110th to 119th), the sealed set measured once. The other M13 checks
+stay as they are.
